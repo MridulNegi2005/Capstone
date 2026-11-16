@@ -32,21 +32,72 @@ def open_port(port):
     s.reset_input_buffer()
     return s
 
+N, SENT = 0, {}
+SLOW = ("M109", "M190", "G28", "G29", "M400")
+
+def framed(n, line):
+    body = f"N{n} {line}"
+    cs = 0
+    for ch in body.encode():
+        cs ^= ch
+    return f"{body}*{cs}\n".encode()
+
 def send(s, line, log=True):
-    s.write((line + "\n").encode())
-    t0 = time.time()
+    """Send one line with a line number and checksum. A garbled or lost line is
+    sent again: the printer asks for it (Resend), or we re-send after a silence."""
+    global N
+    N += 1
+    n = N
+    SENT[n] = line
+    SENT.pop(n - 200, None)
+    s.write(framed(n, line))
+    t0 = last = time.time()
+    skip_ok, received = 0, False          # Marlin answers a rejected line with "Resend: k" and then "ok"
     while True:
         r = s.readline().decode(errors="replace").strip()
         if not r:
+            quiet = time.time() - last
             if time.time() - t0 > 900:   # heating waits can be long, but not this long
                 raise RuntimeError(f"no answer to: {line}")
+            if quiet > 20 and not line.startswith(SLOW):
+                print(f"   no answer for {quiet:.0f} s - sending line {n} again", flush=True)
+                s.write(framed(n, line)); last = time.time()
+            continue
+        last = time.time()
+        if r.startswith(("Resend:", "rs ")):
+            k = int(r.replace("Resend:", "").replace("rs", "").strip().split()[0])
+            if k > n:                     # our line arrived; only its reply was lost
+                received = True
+                continue
+            print(f"   printer asked for line {k} again", flush=True)
+            skip_ok += 1
+            for j in range(k, n + 1):
+                if j in SENT:
+                    s.write(framed(j, SENT[j]))
             continue
         if r.startswith("ok"):
+            if received:                  # the "ok" that follows the Resend for a line it already had
+                return
+            if skip_ok:
+                skip_ok -= 1
+                continue
             return
         if r.lower().startswith("error"):
+            if any(w in r.lower() for w in ("checksum", "line number", "no line number", "no checksum")):
+                continue                 # a Resend follows
             raise RuntimeError(f"printer error after '{line}': {r}")
         if log and not r.startswith(("echo:busy", "busy")):
             print("   printer:", r, flush=True)
+
+def reset_numbers(s):
+    global N
+    s.write(b"M110 N0\n")
+    t0 = time.time()
+    while not s.readline().decode(errors="replace").strip().startswith("ok"):
+        if time.time() - t0 > 15:
+            raise RuntimeError("the printer did not answer; is it switched on?")
+    N = 0
+    SENT.clear()
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -54,6 +105,7 @@ def main():
     port = next((a for a in args if a.upper().startswith("COM")), None) or find_port()
     s = open_port(port)
     print(f"connected on {port}", flush=True)
+    reset_numbers(s)
     if "--stop" in sys.argv:
         for c in ("M104 S0", "M140 S0", "M107", "M84"):
             send(s, c)
