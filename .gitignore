@@ -41,3 +41,4 @@ renders/out/
 # tool spew
 00000.log
 printing/live_commands.txt
+printing/last_print.log

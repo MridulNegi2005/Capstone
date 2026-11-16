@@ -11,9 +11,14 @@ during the first layer. "M500" then saves the new Z offset.
 Sends one line at a time and waits for "ok". Keep the laptop awake and on mains power;
 a lost connection stops the print. Ctrl+C turns the heaters off and stops.
 """
-import sys, time, serial, serial.tools.list_ports as lp
+import sys, time, builtins, serial, serial.tools.list_ports as lp
 from pathlib import Path
 LIVE = Path(__file__).resolve().parents[1] / "printing/live_commands.txt"
+LOG = open(Path(__file__).resolve().parents[1] / "printing/last_print.log", "a", encoding="utf-8")
+_print = builtins.print
+def print(*a, **k):
+    _print(*a, **k)
+    LOG.write(time.strftime("%H:%M:%S ") + " ".join(str(x) for x in a) + "\n"); LOG.flush()
 
 def find_port():
     usb = [p for p in lp.comports() if "BTHENUM" not in p.hwid]
@@ -60,7 +65,11 @@ def main():
     path = next(a for a in args if not a.upper().startswith("COM"))
     if sys.platform == "win32":                 # stay awake while this process runs
         import ctypes
-        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+        k = ctypes.windll.kernel32
+        k.SetThreadExecutionState(0x80000000 | 0x00000001)
+        h, mode = k.GetStdHandle(-10), ctypes.c_uint()
+        if k.GetConsoleMode(h, ctypes.byref(mode)):   # a click in this window must not pause the print
+            k.SetConsoleMode(h, (mode.value | 0x80) & ~0x40)
     lines = [l.split(";", 1)[0].strip() for l in open(path, encoding="utf-8", errors="replace")]
     lines = [l for l in lines if l]
     t0, last, baby = time.time(), -1, 0.0
@@ -88,6 +97,9 @@ def main():
                 eta = el / (i + 1) * (len(lines) - i - 1)
                 print(f"{pct:3d}%  line {i + 1}/{len(lines)}  elapsed {el / 60:5.1f} min  left ~{eta / 60:5.1f} min", flush=True)
         print("DONE", flush=True)
+    except (serial.SerialException, RuntimeError, OSError) as e:
+        print(f"STOPPED: {type(e).__name__}: {e}", flush=True)
+        print("Run STOP_PRINTER.bat, or switch the printer off, if it is still hot.", flush=True)
     except KeyboardInterrupt:
         print("stopped by user - heaters off", flush=True)
         for c in ("M104 S0", "M140 S0", "M84"):
