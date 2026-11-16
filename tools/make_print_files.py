@@ -31,8 +31,11 @@ PROJECTS = {"1_finger_sheets": ["finger_sheet_080_normal", "finger_sheet_100_sti
 for name, parts in PROJECTS.items():
     orca("--export-3mf", (PRJ / f"{name}.3mf").as_posix(), stls=[PETG / f"{p}.stl" for p in parts])
     print("project", name)
+for name, stl in {"0_first_layer_test": "first_layer_test", "0_test_cube": "test_cube"}.items():
+    orca("--export-3mf", (PRJ / f"{name}.3mf").as_posix(), stls=[CAL / f"{stl}.stl"])
+    print("project", name)
 
-GCODE = {"first_layer_test": [CAL / "first_layer_test.stl"],
+GCODE = {"first_layer_test": [CAL / "first_layer_test.stl"], "test_cube": [CAL / "test_cube.stl"],
          "finger_sheet_080_and_hall_retainers": [PETG / "finger_sheet_080_normal.stl", PETG / "hall_retainer.stl", PETG / "hall_retainer.stl"]}
 for name, stls in GCODE.items():
     out = T / name; out.mkdir()
