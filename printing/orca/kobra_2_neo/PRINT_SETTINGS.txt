@@ -24,6 +24,12 @@ Dry wet PETG with controlled dryer per spool guidance; keep sealed afterwards.
 Do not auto-orient, scale, enable supports or use sequential/by-object mode.
 These settings are shared by ALL parts. No different wall settings required.
 
+TUNED ON THE BORROWED KOBRA 2 NEO (2026-11-17)
+Z offset on the printer screen: -1.63 (Anycubic scale). The first-layer test printed even
+squares at all four corners and the centre with this value. If you run Auto Level again,
+check the first-layer test again; the value can move by +-0.05.
+The bed is tilted about 1.8 mm corner to corner; the saved Auto Level mesh corrects it.
+
 FIRST LAYER FIX (the last prints had bad bottoms and good tops)
 Cause: the nozzle was too high on the first layers. The lines did not press into the bed.
 Do these steps before the print:
