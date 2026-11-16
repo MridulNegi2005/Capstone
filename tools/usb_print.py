@@ -4,10 +4,16 @@
   python tools/usb_print.py --probe [COMx]           only connect and print the firmware info
   python tools/usb_print.py --stop [COMx]            heaters and fan off, motors released
 
+While printing, any line written to printing/live_commands.txt is sent between two
+print lines and the file is emptied, e.g. "M290 Z-0.05" lowers the nozzle 0.05 mm
+during the first layer. "M500" then saves the new Z offset.
+
 Sends one line at a time and waits for "ok". Keep the laptop awake and on mains power;
 a lost connection stops the print. Ctrl+C turns the heaters off and stops.
 """
 import sys, time, serial, serial.tools.list_ports as lp
+from pathlib import Path
+LIVE = Path(__file__).resolve().parents[1] / "printing/live_commands.txt"
 
 def find_port():
     usb = [p for p in lp.comports() if "BTHENUM" not in p.hwid]
@@ -59,8 +65,14 @@ def main():
     lines = [l for l in lines if l]
     t0, last = time.time(), -1
     try:
+        LIVE.write_text("")
         for i, l in enumerate(lines):
             send(s, l, log=l.startswith(("M109", "M190")))
+            live = LIVE.read_text().strip() if LIVE.exists() else ""
+            if live:
+                LIVE.write_text("")
+                for c in live.splitlines():
+                    print("   live:", c, flush=True); send(s, c.strip(), log=True)
             pct = int(100 * (i + 1) / len(lines))
             if pct != last:
                 last = pct
