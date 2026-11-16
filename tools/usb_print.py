@@ -63,7 +63,7 @@ def main():
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
     lines = [l.split(";", 1)[0].strip() for l in open(path, encoding="utf-8", errors="replace")]
     lines = [l for l in lines if l]
-    t0, last = time.time(), -1
+    t0, last, baby = time.time(), -1, 0.0
     try:
         LIVE.write_text("")
         for i, l in enumerate(lines):
@@ -72,7 +72,15 @@ def main():
             if live:
                 LIVE.write_text("")
                 for c in live.splitlines():
-                    print("   live:", c, flush=True); send(s, c.strip(), log=True)
+                    c = c.strip().upper()
+                    if c.startswith("M290") and "Z" in c:       # babystep: never more than 0.30 mm down in one run
+                        dz = float(c.split("Z")[1].split()[0])
+                        if baby + dz < -0.30:
+                            print(f"   live: REFUSED {c} - would lower the nozzle {-(baby + dz):.2f} mm in total (limit 0.30)", flush=True)
+                            continue
+                        baby += dz
+                    print(f"   live: {c}   (total nozzle change this print: {baby:+.2f} mm)", flush=True)
+                    send(s, c, log=True)
             pct = int(100 * (i + 1) / len(lines))
             if pct != last:
                 last = pct
