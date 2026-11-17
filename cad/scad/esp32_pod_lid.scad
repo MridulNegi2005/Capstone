@@ -6,7 +6,7 @@
 // PRINTABLE PART 2 of 2. Pair with esp32_pod_shell.scad.
 //
 // Lid screws into shell bosses at x=±25 (F14 fix).
-// Panel DC jack (DC-022, 8 mm thread) in the lid near -X end.
+// Panel DC jack (10.3 mm thread, 14 mm flange) in the lid near -X end.
 //
 // Print orientation: flat (face down).
 // Material: PETG.
@@ -43,7 +43,7 @@ module lid_cap_body() {
 
 module power_jack_hole() {
     translate([power_cable_x, power_cable_y, -1]) cylinder(d=power_jack_hole, h=lid_h + 2, $fn=48);
-    translate([power_cable_x, power_cable_y, -1]) cylinder(d=power_jack_pocket_d, h=power_jack_pocket_h + 1, $fn=48);
+    translate([power_cable_x, power_cable_y, lid_h - power_jack_flange_h]) cylinder(d=power_jack_flange_d, h=power_jack_flange_h + 1, $fn=48);
 }
 module lid_screw_holes() {
     // 2× M2 clearance holes — align with shell bosses at x=±25
@@ -69,9 +69,9 @@ module pod_id_marker() {
 }
 
 module power_jack_marker() {
-    // 1.4 mm tactile ring round the jack, clear of its 10.3 mm flange and the plug.
+    // 1.4 mm tactile ring round the flush jack, so a finger finds it.
     translate([power_cable_x, power_cable_y, lid_h - 0.01])
-        difference() { cylinder(d=17, h=1.4, $fn=48); translate([0,0,-1]) cylinder(d=13, h=4, $fn=48); }
+        difference() { cylinder(d=21, h=1.4, $fn=48); translate([0,0,-1]) cylinder(d=17, h=4, $fn=48); }
 }
 
 // --- MAIN LID MODULE ---

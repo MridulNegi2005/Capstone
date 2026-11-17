@@ -64,15 +64,15 @@ hdr_cradle_len   = 40.4;   // 40.0mm body + 0.4mm end clearance
 devkit_x_offset  = -2;
 
 // --- OWNED PANEL DC JACK (through the LID) ---
-// Measured 2026-11-18: DC-022 type, front flange 10.3 x 1.8, nut 14.0 across corners,
-// 8 mm thread. The flange sits on the lid; the nut tightens from inside. A pocket
-// under the lid thins it to 3 mm there, so the thread always reaches the nut.
-// Hole centre is 7.5 mm inside the wall line, so the nut can turn (radius 7 + 0.5).
-power_jack_hole    = 8.4;   // 8 mm thread; FDM holes print about 0.3 small
-power_jack_pocket_d = 16.0; // nut 14.0 across corners + room to turn it
-power_jack_pocket_h = 1.0;  // lid stays 3 mm under the flange
-power_cable_x      = -20;
-power_cable_y      = 20;    // inner wall at 30: 30 - 20 = 10 > 7 nut radius + pocket
+// Measured 2026-11-18: thread 10.3, front flange 14.0 x 1.8. The flange sits in a
+// recess, flush with the lid top (58, level with the cell top plate). The lid is
+// 2.2 mm under the flange; the hex nut tightens on the flat lid underside.
+power_jack_hole     = 10.8;  // 10.3 thread + 0.5 (FDM holes print about 0.3 small)
+power_jack_flange_d = 14.6;  // 14.0 flange + 0.6
+power_jack_flange_h = 1.8;   // flange thickness: flush, 9 x 0.2 layers
+power_jack_nut_d    = 18.0;  // turning room kept clear inside the pod (nut <= 17 across corners)
+power_cable_x       = -20;
+power_cable_y       = 20;    // inner wall at 30: 30 - 20 = 10 > 9
 // --- USB CUTOUT (-X end wall) ---
 // v7.5: the old usb_z had an arithmetic bug — it ignored hdr_channel_depth. The
 // header strips are RECESSED 1mm into the floor, so the board underside sits at

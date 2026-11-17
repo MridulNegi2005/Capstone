@@ -196,8 +196,8 @@
       68.0,
       5.39
     ],
-    "volume_cm3": 18.31,
-    "sha256": "26b6622b6ce3ea1ae8175cdd9240b641a6b5da3dfb932a2535968fd1d3cd9142"
+    "volume_cm3": 18.21,
+    "sha256": "4e5ffaa4195844a41ff581833ee59e1427dc4190af9891e8e18e266384275ddd"
   },
   "resin_all_in_one.stl": {
     "bodies": 24,
