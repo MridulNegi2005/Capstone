@@ -184,10 +184,10 @@
     "size_mm": [
       68.0,
       68.0,
-      42.5
+      54.0
     ],
-    "volume_cm3": 56.25,
-    "sha256": "1e96295aec949d58570633a8600e104ad62e45e576fb66d448e93446a891925e"
+    "volume_cm3": 67.98,
+    "sha256": "e9fd523fa5f6240c274c8010a81f5a33bd617d9ac125164b3f47b0ead0dfeaa7"
   },
   "petg/brain_pod_lid.stl": {
     "quantity": 1,
