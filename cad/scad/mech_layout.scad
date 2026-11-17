@@ -350,7 +350,7 @@ insert_h      = 3.2;   // = reading surface height above the plate underside
 // directly above the foot, so the force goes straight into the cam and does not
 // tilt the arm in its guides. The posts are shortened by the frame thickness, so
 // the top plate and the reading surface do not move.
-finger_frame_t = 1.00;   // clamped frame: 5 x 0.2 layers. Fixed for every variant.
+finger_frame_t = 1.40;   // clamped frame: 7 x 0.2 layers. Fixed for every variant. Keep under 1.6: a raised beam needs 0.4 clear.
 finger_t       = 0.80;   // tongue: 0.8 / 1.0 tune the force. Top flush with frame.
                          // Every value is a whole number of 0.2 mm (and 0.1 mm) layers,
                          // the settings cheap print services offer, so the slicer cannot round it.

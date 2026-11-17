@@ -134,10 +134,10 @@
     "size_mm": [
       58.0,
       56.0,
-      12.0
+      11.6
     ],
-    "volume_cm3": 9.82,
-    "sha256": "c903d311364d55c6e39547256c7798736195250d3d9a1ec23fa47946a1213168"
+    "volume_cm3": 9.79,
+    "sha256": "427120a976956f8ceb7d564d83a1957c8704b265e6d9b0f37a31ec797c11f73c"
   },
   "petg/top_plate.stl": {
     "quantity": 1,
@@ -166,8 +166,8 @@
       56.0,
       2.8
     ],
-    "volume_cm3": 2.9,
-    "sha256": "f2c17d52e473d4f8d0c4390c4889fecfe3f858b3cf7edf7846e6a2f16f2ff1a8"
+    "volume_cm3": 3.96,
+    "sha256": "7d7538662c107e282fea752dcaa48ab1af24ff6382b516a9d7153f6d12034bfb"
   },
   "petg/finger_sheet_100_stiff.stl": {
     "quantity": 2,
@@ -176,8 +176,8 @@
       56.0,
       2.8
     ],
-    "volume_cm3": 2.95,
-    "sha256": "b48deef19be6f6c4e53b77504413710100d3bf13171ce3b7e0497a8e6316b688"
+    "volume_cm3": 4.01,
+    "sha256": "15d948a36e82d74cb9f2a981b9761c4ec874e21370eb205abc5e3e09fc15a64d"
   },
   "petg/brain_pod_shell.stl": {
     "quantity": 1,
