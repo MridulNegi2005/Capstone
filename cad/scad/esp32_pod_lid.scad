@@ -53,40 +53,23 @@ module lid_screw_holes() {
     }
 }
 
-// --- RAISED TACTILE FEATURES (v6.0) ---
+// --- TACTILE MARK (flush) ---
 
 module pod_id_marker() {
-    // v6.1: was a braille ⠿ with 1.4mm dots — printed as mush on FDM (raised features
-    // <2.5mm fail on a 0.4mm nozzle). Now 3 bold parallel ridges so a blind user can
-    // tell the BRAIN POD apart from the identical-looking cells by touch.
-    // Each ridge: 3mm wide × 1.2mm proud × 15mm long, rounded top, 6mm apart.
+    // Three grooves cut 0.6 mm into the top, so the lid stays flat at 58 (level with the
+    // cell top plate) and a finger can still tell the brain pod from the cells.
     for(ry = [-6, 0, 6])
-        translate([0, ry, lid_h - 0.01])
-            hull() {
-                translate([-7.5, -1.5, 0]) cube([15, 3, 0.6]);
-                translate([-6.5, -0.5, 0]) cube([13, 1, 1.2]);
-            }
-}
-
-module power_jack_marker() {
-    // 1.4 mm tactile ring round the flush jack, so a finger finds it.
-    translate([power_cable_x, power_cable_y, lid_h - 0.01])
-        difference() { cylinder(d=21, h=1.4, $fn=48); translate([0,0,-1]) cylinder(d=17, h=4, $fn=48); }
+        translate([-7.5, ry - 1, lid_h - 0.6]) cube([15, 2, 1]);
 }
 
 // --- MAIN LID MODULE ---
 
 module esp32_pod_lid() {
-    union() {
-        difference() {
-            union() {
-                lid_cap_body();   // over-cap: flush ±34 on all four sides
-            }
-            power_jack_hole();
-            lid_screw_holes();
-        }
+    difference() {
+        lid_cap_body();
+        power_jack_hole();
+        lid_screw_holes();
         pod_id_marker();
-        power_jack_marker();
     }
 }
 
