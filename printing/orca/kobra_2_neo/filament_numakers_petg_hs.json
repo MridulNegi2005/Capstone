@@ -119,10 +119,10 @@
     "80"
   ],
   "nozzle_temperature": [
-    "235"
+    "230"
   ],
   "nozzle_temperature_initial_layer": [
-    "240"
+    "235"
   ],
   "overhang_fan_speed": [
     "50"

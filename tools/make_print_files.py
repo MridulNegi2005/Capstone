@@ -1,11 +1,13 @@
 """Rebuild every OrcaSlicer project (printing/projects/*.3mf) and the ready G-code
 (printing/calibration/*.gcode) from the profiles in printing/orca/kobra_2_neo.
+Every project is also sliced to printing/gcode/<project>.gcode for the SD card.
 Run after changing a profile. Needs OrcaSlicer in its default install folder."""
 from pathlib import Path
 import json, subprocess, tempfile, shutil
 
 R = Path(__file__).resolve().parents[1]
 K, PETG, CAL, PRJ = R / "printing/orca/kobra_2_neo", R / "order/petg", R / "printing/calibration", R / "printing/projects"
+GC = R / "printing/gcode"
 ORCA = "C:/Program Files/OrcaSlicer/orca-slicer.exe"
 PR, FI, PC = "Braillix Kobra 2 Neo", "Numakers PETG-HS (Braillix)", "Braillix 0.2 PETG-HS"
 
@@ -29,19 +31,22 @@ PROJECTS = {"1_finger_sheets": ["finger_sheet_080_normal", "finger_sheet_100_sti
             "2_hall_retainers": ["hall_retainer", "hall_retainer"], "3_base_plate": ["base_plate"],
             "4_top_plate": ["top_plate"], "5_box": ["box"], "6_brain_pod_shell": ["brain_pod_shell"],
             "7_brain_pod_lid": ["brain_pod_lid"]}
-for name, parts in PROJECTS.items():
-    orca("--export-3mf", (PRJ / f"{name}.3mf").as_posix(), stls=[PETG / f"{p}.stl" for p in parts])
-    print("project", name)
-for name, stl in {"0_first_layer_test": "first_layer_test", "0_test_cube": "test_cube"}.items():
-    orca("--export-3mf", (PRJ / f"{name}.3mf").as_posix(), stls=[CAL / f"{stl}.stl"])
-    print("project", name)
+def slice_to(stls, dst):
+    out = Path(tempfile.mkdtemp(dir=T))
+    orca("--slice", "0", "--outputdir", out.as_posix(), stls=stls)
+    shutil.copy(out / "plate_1.gcode", dst)
+    g = dst.read_text(encoding="utf-8")
+    t = next((l.split("=")[1].strip() for l in g.splitlines() if "estimated printing time (normal mode)" in l), "?")
+    print(f"gcode {dst.name}: {t}, skirt {';TYPE:Skirt' in g}, auto level {'G29' in g}")
+
+ALL = {n: [PETG / f"{p}.stl" for p in parts] for n, parts in PROJECTS.items()}
+ALL |= {"0_first_layer_test": [CAL / "first_layer_test.stl"], "0_test_cube": [CAL / "test_cube.stl"]}
+GC.mkdir(exist_ok=True)
+for name, stls in ALL.items():
+    orca("--export-3mf", (PRJ / f"{name}.3mf").as_posix(), stls=stls)
+    slice_to(stls, GC / f"{name}.gcode")
 
 GCODE = {"first_layer_test": [CAL / "first_layer_test.stl"], "test_cube": [CAL / "test_cube.stl"],
          "finger_sheet_080_and_hall_retainers": [PETG / "finger_sheet_080_normal.stl", PETG / "hall_retainer.stl", PETG / "hall_retainer.stl"]}
 for name, stls in GCODE.items():
-    out = T / name; out.mkdir()
-    orca("--slice", "0", "--outputdir", out.as_posix(), stls=stls)
-    shutil.copy(out / "plate_1.gcode", CAL / f"{name}.gcode")
-    g = (CAL / f"{name}.gcode").read_text(encoding="utf-8")
-    t = next((l.split("=")[1].strip() for l in g.splitlines() if "estimated printing time (normal mode)" in l), "?")
-    print(f"gcode {name}: {t}, skirt loops {g.count(';TYPE:Skirt')}>0, auto level {'G29' in g}")
+    slice_to(stls, CAL / f"{name}.gcode")

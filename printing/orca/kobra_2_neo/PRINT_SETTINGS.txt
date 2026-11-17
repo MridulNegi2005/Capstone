@@ -1,13 +1,14 @@
 KOBRA 2 NEO / 0.4 NOZZLE / NUMAKERS PETG-HS 1.75 mm
 Print time and filament use: re-slice after the tall-box parts are final. The old value (9 h 33 min, 108 g) was for the old box.
 
-Nozzle: 240 C first layer, then 235 C
+Nozzle: 235 C first layer, then 230 C. Flow ratio 0.95. Wipe 2 mm, Z-hop 0.2 mm (less ooze and fewer blobs)
 Bed: 80 C throughout
 Layer: 0.2 mm; first layer 0.2 mm (the finger sheets need whole 0.2 mm layers)
 Walls: 5; top/bottom: 6 layers; top minimum thickness 1 mm
 Infill: 40% crosshatch
 Supports / raft / ironing: OFF
-Brim: 8 mm outer; 0.15 mm gap (some brims may join)
+Brim: OFF (PETG holds on PEI without one; a brim makes thin parts hard to remove)
+Top and bottom surface pattern: zig-zag
 Speed mm/s: first 20; outer 40; inner 60; infill 80; top 30; bridge 25
 Acceleration mm/s2: first 500; outer 800; normal 1000; travel 1500
 Retraction: 1 mm at 35 mm/s; Z-hop 0.2 mm
