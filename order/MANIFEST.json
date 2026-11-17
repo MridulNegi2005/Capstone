@@ -9,16 +9,6 @@
     "volume_cm3": 4.24,
     "sha256": "5ed54be1f8be0eb6b31b2d7b4750c18168663c03e04b60890019f3d44f4000ad"
   },
-  "resin/comb_light.stl": {
-    "quantity": 2,
-    "size_mm": [
-      54.0,
-      54.0,
-      2.79
-    ],
-    "volume_cm3": 3.34,
-    "sha256": "c61ff25e1c5d64825ff11ad28fda018ef48431554064e137ea9b1a7c4b7d3f21"
-  },
   "resin/dot_tile.stl": {
     "quantity": 2,
     "size_mm": [
@@ -159,6 +149,16 @@
     "volume_cm3": 0.08,
     "sha256": "a2415b88ba89aa84b091f2ad3d6b0c8778a6f1debd2dd425c60e9a02c88c293d"
   },
+  "petg/comb.stl": {
+    "quantity": 1,
+    "size_mm": [
+      54.0,
+      54.0,
+      5.49
+    ],
+    "volume_cm3": 12.86,
+    "sha256": "deaf5c3e3f5c4601b7f36f3ae92ff30231bb45b1be7c8a919e06d720300e9652"
+  },
   "petg/finger_sheet_080_normal.stl": {
     "quantity": 2,
     "size_mm": [
@@ -200,13 +200,13 @@
     "sha256": "8753e323b28dc50c04a808484e762f1ca6c5ef25347f187f214400a945d4c700"
   },
   "resin_all_in_one.stl": {
-    "bodies": 24,
+    "bodies": 22,
     "size_mm": [
       115.0,
-      171.8,
+      113.8,
       9.0
     ],
-    "volume_cm3": 18.57,
-    "sha256": "6c0d0d67c754e11d1d3f43cd3cdbb2fcfad76a8ab79afe1a2f7841345e2e64e4"
+    "volume_cm3": 11.89,
+    "sha256": "e60ee8adcab0f45e855a57499ee47d02d6947a0408ba10d039e5d5fbc90ca487"
   }
 }

@@ -30,7 +30,7 @@ PROJECTS = {"1_finger_sheets": ["finger_sheet_080_normal", "finger_sheet_100_sti
             "1a_finger_sheet_080_only": ["finger_sheet_080_normal"],
             "2_hall_retainers": ["hall_retainer", "hall_retainer"], "3_base_plate": ["base_plate"],
             "4_top_plate": ["top_plate"], "5_box": ["box"], "6_brain_pod_shell": ["brain_pod_shell"],
-            "7_brain_pod_lid": ["brain_pod_lid"]}
+            "7_brain_pod_lid": ["brain_pod_lid"], "8_comb": ["comb"]}
 def slice_to(stls, dst):
     out = Path(tempfile.mkdtemp(dir=T))
     orca("--slice", "0", "--outputdir", out.as_posix(), stls=stls)
