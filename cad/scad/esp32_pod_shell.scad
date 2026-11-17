@@ -213,7 +213,7 @@ module esp32_pod_shell() {
             pod_rounded_box(pod_length, pod_width, shell_h, pod_fillet);
 
             shell_internal_cavity();
-            usb_cutout();
+            // usb_cutout();   // removed 2026-11-18: the DC jack powers the pod; flash the board before it goes in
             rear_harness_cutout();
             nav_button_holes();
             dock_receiver_cutout();

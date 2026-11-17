@@ -63,15 +63,16 @@ hdr_cradle_len   = 40.4;   // 40.0mm body + 0.4mm end clearance
 //   board spans x = -2 +/- 25.75 = -27.75 .. +23.75, inside a +/-30 cavity.
 devkit_x_offset  = -2;
 
-// --- OWNED INLINE POWER PIGTAIL (through the LID) ---
-// The photographed connector is a female inline lead, not a threaded panel jack.
-// Keep its body outside the pod and pass only the red/black cable pair through this
-// rounded slot. Secure the cable to the existing internal tie post before soldering;
-// plug-in force then loads the tie, not the ESP32 or lid.
-power_cable_slot_w = 6.0;  // generous for the pictured two-wire pair
-power_cable_slot_h = 4.0;
+// --- OWNED PANEL DC JACK (through the LID) ---
+// Measured 2026-11-18: DC-022 type, front flange 10.3 x 1.8, nut 14.0 across corners,
+// 8 mm thread. The flange sits on the lid; the nut tightens from inside. A pocket
+// under the lid thins it to 3 mm there, so the thread always reaches the nut.
+// Hole centre is 7.5 mm inside the wall line, so the nut can turn (radius 7 + 0.5).
+power_jack_hole    = 8.4;   // 8 mm thread; FDM holes print about 0.3 small
+power_jack_pocket_d = 16.0; // nut 14.0 across corners + room to turn it
+power_jack_pocket_h = 1.0;  // lid stays 3 mm under the flange
 power_cable_x      = -20;
-power_cable_y      = 24;   // 8mm nominal clearance beyond board/slot edge
+power_cable_y      = 20;    // inner wall at 30: 30 - 20 = 10 > 7 nut radius + pocket
 // --- USB CUTOUT (-X end wall) ---
 // v7.5: the old usb_z had an arithmetic bug — it ignored hdr_channel_depth. The
 // header strips are RECESSED 1mm into the floor, so the board underside sits at

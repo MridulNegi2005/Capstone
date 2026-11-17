@@ -6,7 +6,7 @@
 // PRINTABLE PART 2 of 2. Pair with esp32_pod_shell.scad.
 //
 // Lid screws into shell bosses at x=±25 (F14 fix).
-// Barrel jack hole on the lid near -X end.
+// Panel DC jack (DC-022, 8 mm thread) in the lid near -X end.
 //
 // Print orientation: flat (face down).
 // Material: PETG.
@@ -41,13 +41,9 @@ module lid_cap_body() {
 
 // v8.1: yy_skirt() removed — the lid is flush on all four sides now.
 
-module power_cable_cutout(extra = 0, z0 = -1, cut_h = lid_h + 2) {
-    // Rounded 6x4 slot. Only the cable passes through; the connector stays outside.
-    dx = (power_cable_slot_w - power_cable_slot_h) / 2;
-    hull()
-        for(sx = [-1, 1])
-            translate([power_cable_x + sx * dx, power_cable_y, z0])
-                cylinder(d=power_cable_slot_h + extra, h=cut_h, $fn=30);
+module power_jack_hole() {
+    translate([power_cable_x, power_cable_y, -1]) cylinder(d=power_jack_hole, h=lid_h + 2, $fn=48);
+    translate([power_cable_x, power_cable_y, -1]) cylinder(d=power_jack_pocket_d, h=power_jack_pocket_h + 1, $fn=48);
 }
 module lid_screw_holes() {
     // 2× M2 clearance holes — align with shell bosses at x=±25
@@ -72,12 +68,10 @@ module pod_id_marker() {
             }
 }
 
-module power_cable_marker() {
-    // 1.4mm-proud tactile oval; connector body remains outside the pod.
-    difference() {
-        power_cable_cutout(5.0, lid_h - 0.01, 1.4);
-        power_cable_cutout(0.8, lid_h - 1, 3.4);
-    }
+module power_jack_marker() {
+    // 1.4 mm tactile ring round the jack, clear of its 10.3 mm flange and the plug.
+    translate([power_cable_x, power_cable_y, lid_h - 0.01])
+        difference() { cylinder(d=17, h=1.4, $fn=48); translate([0,0,-1]) cylinder(d=13, h=4, $fn=48); }
 }
 
 // --- MAIN LID MODULE ---
@@ -88,12 +82,11 @@ module esp32_pod_lid() {
             union() {
                 lid_cap_body();   // over-cap: flush ±34 on all four sides
             }
-            power_cable_cutout();
+            power_jack_hole();
             lid_screw_holes();
         }
         pod_id_marker();
-        power_cable_marker();
-        // Tie the pigtail to the shell tie post; no unsupported cradle is required.
+        power_jack_marker();
     }
 }
 
