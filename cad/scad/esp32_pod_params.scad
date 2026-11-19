@@ -134,48 +134,34 @@ nav_flange_h     = 1.2;
 nav_proud        = 2.5;    // body length outside the wall
 nav_plunger_gap  = 0.15;   // flange back face to the switch plunger tip
 nav_z            = 58 * 0.42;  // ~24.4mm; keep switch/USB wiring geometry stable
-nav_x_positions  = [-20, 0, 20];
+nav_x_positions  = [-14, 0, 14];   // 2026-11-19: was +/-20; +/-14 leaves room for the switch-bar rails and the corner screw posts
 
-// --- TACTILE SWITCH POCKET (behind each nav hole, inside front wall) ---
-sw_body          = 6.4;    // 6mm switch + 0.4mm clearance
-sw_depth         = 5.5;    // switch is 5mm + 0.5mm clearance behind
-sw_snap_nib      = 0.8;    // retention nib overhang (v6.1: 0.4→0.8, was sub-layer thin)
+// --- SWITCH BAR (separate PETG part, slides down two rails behind the buttons) ---
+// Owned switch: 6x6 tactile, 5 mm tall (body 3.5 + plunger 1.5), 4 legs at 6.5 x 4.5.
+// Fit order: buttons through the wall from inside, switches pushed into the bar,
+// wires soldered on the legs behind the bar, then the bar slides down to the floor.
+sw_body          = 6.3;    // pocket for the 6.0 body (PETG holes print about 0.2 small)
+sw_body_d        = 3.5;    // body depth, plunger excluded
+sw_plunger       = 1.5;
+sw_leg_x         = 3.25;   // legs at x = +/-3.25 (6.5 apart), pointing back through the bar
+bar_back_t       = 1.6;
+bar_half         = 21;     // bar runs x = -21..21
+bar_top_z        = nav_z + 6;
+rail_in_x        = 19.3;   // rail inner face: 0.3 clear of the d10 flange at x = 14
+bar_fit          = 0.2;    // slot clearance on every side
+pod_y_in         = -pod_width/2 + pod_wall;                                // inner face of the front wall
+bar_y0           = pod_y_in + nav_flange_h + nav_plunger_gap + sw_plunger;  // bar front = switch body front
+bar_y1           = bar_y0 + sw_body_d + 0.1 + bar_back_t;                  // bar back
 
-// --- LID SCREW BOSSES ---
-// v6.1b: 25→27.5. At x=25 the Ø5 bosses FLOATED 0.5mm off the inner wall (x=28) —
-// disconnected bodies in the STL, printed as loose/spaghetti towers. At 27.5 the
-// boss embeds 2mm into the wall. Lid holes follow automatically (same param).
-// v7.5: HARD-CODED 27.5 IS NOW A FORMULA — and that is not cosmetic.
-// 27.5 was correct only while pod_int_length was 56 (inner wall at x=28, so a Ø5
-// boss at 27.5 spanned 25..30 and embedded 2mm into the wall). Lengthening the pod
-// moved the inner wall to x=30, which would have left the boss exactly TOUCHING it
-// — the precise floating-boss bug this comment block was written about the first
-// time. Tie it to the wall so it can never drift again.
-lid_screw_x      = pod_int_length/2 - 0.5;   // 29.5 — boss still embeds 2mm
-lid_screw_d      = 2.9;    // v8.3: M2 -> M2.5 clearance in lid (was 2.8 for M2)
-
-// v8.0: BRASS HEAT-SET INSERTS here too, so the lid can be opened repeatedly
-// without stripping the plastic thread.
-// Boss GREW 5.0 -> 6.5: an M2 insert needs a Ø3.2 bore, and Ø3.2 inside a Ø5.0 boss
-// leaves only 0.9mm of wall — it would split when the hot brass goes in. Ø6.5 gives
-// 1.65mm. The boss still embeds ~2.7mm into the pod wall at lid_screw_x, so it is
-// not floating (see the note above about that exact failure).
-lid_boss_d       = 6.5;    // Boss OD in shell
-lid_boss_tap     = 2.5;    // narrow pilot BELOW the insert, catches the screw tip
-// v8.3 STANDARDISED ON M2.5. Requested in .ai-sync/handoff.md ("CAD REQUESTS FROM
-// THE ELECTRONICS FORK", item 4) and in docs/BUILD_PACK.md 7.3, so the project buys
-// ONE structural insert size instead of two. The pod is not printed yet, which is
-// the condition that request attached to.
-//
-// Post wall goes 1.65 -> 1.50mm around the hot brass. Still fine: the cell box uses
-// the same 3.5mm insert in a 7.8mm boss, which is 2.15mm, and 1.5mm is the figure
-// the request itself checked.
-//
-// NOT everything becomes M2.5. The motor keeps M4, because the 28BYJ-48's own ears
-// are drilled 4.2mm and an M2.5 would leave 1.7mm of slop that walks the cam off
-// centre. Two sizes is the answer, not one.
-insert_m2_dia    = 3.5;    // MEASURE the inserts you buy (typical M2.5: 3.5-3.6)
-insert_m2_depth  = 5.5;    // insert length + 0.5mm
+// --- LID SCREWS: three corner posts (the -X/+Y corner holds the DC jack nut) ---
+// Each post is a full-height column from the floor, merged into both walls, with a
+// round M2.5 brass insert bore at the top.
+lid_screw_xy     = [[26.5, 26.5], [26.5, -26.5], [-26.5, -26.5]];
+lid_post_d       = 7.0;
+lid_screw_d      = 2.9;    // M2.5 clearance in the lid
+lid_boss_tap     = 2.5;    // pilot below the insert, for the screw tip
+insert_m2_dia    = 3.5;    // M2.5 heat-set insert (measure yours: typical 3.5-3.6)
+insert_m2_depth  = 5.5;    // insert length + 0.5
 
 $fn = 60;
 

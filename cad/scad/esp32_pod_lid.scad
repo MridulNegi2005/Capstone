@@ -5,8 +5,8 @@
 //
 // PRINTABLE PART 2 of 2. Pair with esp32_pod_shell.scad.
 //
-// Lid screws into shell bosses at x=±25 (F14 fix).
-// Panel DC jack (10.3 mm thread, 14 mm flange) in the lid near -X end.
+// Three M2.5 screws into the shell corner posts (not the -X/+Y corner: DC jack).
+// Panel DC jack (11.5 mm thread, 14 mm flange) in the lid, -X/+Y quarter.
 //
 // Print orientation: flat (face down).
 // Material: PETG.
@@ -46,11 +46,8 @@ module power_jack_hole() {
     translate([power_cable_x, power_cable_y, lid_h - power_jack_flange_h]) cylinder(d=power_jack_flange_d, h=power_jack_flange_h + 1, $fn=48);
 }
 module lid_screw_holes() {
-    // 2× M2 clearance holes — align with shell bosses at x=±25
-    for(sx = [-1, 1]) {
-        translate([sx * lid_screw_x, 0, -1])
-            cylinder(d=lid_screw_d, h=lid_h + 2);
-    }
+    // three M2.5 clearance holes over the shell corner posts
+    for (p = lid_screw_xy) translate([p[0], p[1], -1]) cylinder(d = lid_screw_d, h = lid_h + 2, $fn = 32);
 }
 
 // --- TACTILE MARK (flush) ---

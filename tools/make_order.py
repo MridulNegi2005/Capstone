@@ -22,7 +22,8 @@ PETG = [("box.stl", S / "outer_box.stl", 1),
         ("finger_sheet_080_normal.stl", S / "finger_sheet_t080.stl", 2),
         ("finger_sheet_100_stiff.stl", S / "finger_sheet_t100.stl", 2),
         ("brain_pod_shell.stl", S / "esp32_pod_shell.stl", 1),
-        ("brain_pod_lid.stl", S / "esp32_pod_lid.stl", 1)]
+        ("brain_pod_lid.stl", S / "esp32_pod_lid.stl", 1),
+        ("brain_pod_switch_bar.stl", S / "esp32_pod_switch_bar.stl", 1)]
 
 manifest = {}
 for group, items in (("resin", RESIN), ("petg", PETG)):

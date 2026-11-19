@@ -186,8 +186,8 @@
       68.0,
       54.0
     ],
-    "volume_cm3": 68.65,
-    "sha256": "d5f856670c8bc80c7b81b08cee2d096eaca599b8a60aaf57ed6c90b585df55ac"
+    "volume_cm3": 74.23,
+    "sha256": "2cee63731e8b2fddd78f95b2daeaef18f52912599dde21da98d86368c99de943"
   },
   "petg/brain_pod_lid.stl": {
     "quantity": 1,
@@ -196,8 +196,18 @@
       68.0,
       4.0
     ],
-    "volume_cm3": 17.81,
-    "sha256": "de630e8c08550802e6e1c55f397f61b319340534fad6377dd5933fbe3c38c2f4"
+    "volume_cm3": 17.78,
+    "sha256": "d30cd0b1e8bb87003f95bca0b67b525bb5a8e8450919719bb4598ebf167310af"
+  },
+  "petg/brain_pod_switch_bar.stl": {
+    "quantity": 1,
+    "size_mm": [
+      42.0,
+      27.36,
+      5.2
+    ],
+    "volume_cm3": 5.3,
+    "sha256": "54229c3e3f04ccb47a41bafe4bfb77b8c527cc8f7c830b8d6372ee647c3ea58a"
   },
   "resin_all_in_one.stl": {
     "bodies": 22,

@@ -1,9 +1,10 @@
 """Rebuild every OrcaSlicer project (printing/projects/*.3mf) and the ready G-code
 (printing/calibration/*.gcode) from the profiles in printing/orca/kobra_2_neo.
 Every project is also sliced to printing/gcode/<project>.gcode for the SD card.
-Run after changing a profile. Needs OrcaSlicer in its default install folder."""
+Run after changing a profile. Needs OrcaSlicer in its default install folder.
+Pass project names to rebuild only those, e.g. 6_brain_pod_shell."""
 from pathlib import Path
-import json, subprocess, tempfile, shutil
+import json, subprocess, tempfile, shutil, sys
 
 R = Path(__file__).resolve().parents[1]
 K, PETG, CAL, PRJ = R / "printing/orca/kobra_2_neo", R / "order/petg", R / "printing/calibration", R / "printing/projects"
@@ -30,7 +31,7 @@ PROJECTS = {"1_finger_sheets": ["finger_sheet_080_normal", "finger_sheet_100_sti
             "1a_finger_sheet_080_only": ["finger_sheet_080_normal"],
             "2_hall_retainers": ["hall_retainer", "hall_retainer"], "3_base_plate": ["base_plate"],
             "4_top_plate": ["top_plate"], "5_box": ["box"], "6_brain_pod_shell": ["brain_pod_shell"],
-            "7_brain_pod_lid": ["brain_pod_lid"], "8_comb": ["comb"]}
+            "7_brain_pod_lid_and_switch_bar": ["brain_pod_lid", "brain_pod_switch_bar"], "8_comb": ["comb"]}
 def slice_to(stls, dst):
     out = Path(tempfile.mkdtemp(dir=T))
     orca("--slice", "0", "--outputdir", out.as_posix(), stls=stls)
@@ -41,12 +42,17 @@ def slice_to(stls, dst):
 
 ALL = {n: [PETG / f"{p}.stl" for p in parts] for n, parts in PROJECTS.items()}
 ALL |= {"0_first_layer_test": [CAL / "first_layer_test.stl"], "0_test_cube": [CAL / "test_cube.stl"]}
+ONLY = set(sys.argv[1:])
 GC.mkdir(exist_ok=True)
 for name, stls in ALL.items():
+    if ONLY and name not in ONLY:
+        continue
     orca("--export-3mf", (PRJ / f"{name}.3mf").as_posix(), stls=stls)
     slice_to(stls, GC / f"{name}.gcode")
 
 GCODE = {"first_layer_test": [CAL / "first_layer_test.stl"], "test_cube": [CAL / "test_cube.stl"],
          "finger_sheet_080_and_hall_retainers": [PETG / "finger_sheet_080_normal.stl", PETG / "hall_retainer.stl", PETG / "hall_retainer.stl"]}
 for name, stls in GCODE.items():
+    if ONLY:
+        break
     slice_to(stls, CAL / f"{name}.gcode")

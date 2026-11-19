@@ -3,13 +3,14 @@
 // Revision 3.0 — Matching Brick + Horizontal Socket Mount
 // Updated 2026-05-31
 //
-// PRINTABLE PART 1 of 2. Pair with esp32_pod_lid.scad.
+// PRINTABLE PART 1 of 3. Pair with esp32_pod_lid.scad and esp32_pod_switch_bar.scad.
 //
-// Pod is now 64×68×58mm — docking face (68×58) matches the cell
-// so the chain looks like a uniform row of bricks.
-//
-// ESP32 DevKit V1 mounts horizontally on two raised 1×15 female-header
-// strips. Pre-solder the used socket tails; the ESP32 itself remains removable.
+// Pod is 68 x 68 x 58 with the lid, the same as a cell.
+// Inside: two header decks for the ESP32 (the thin ribs hold the female header
+// strips 5 mm above the floor, with room for soldered wires under them), two rails
+// for the switch bar behind the buttons, and three corner posts for the lid screws.
+// Assembly: buttons through the front wall from inside, then the switch bar down
+// the rails, then the ESP32, then the lid. Cell wires leave through the dock window.
 //
 // Print orientation: upright (open top facing up).
 // Material: PETG.
@@ -99,57 +100,32 @@ module header_socket_decks() {
     }
 }
 
-module rear_harness_cutout() {
-    // Temporary one-/two-cell direct-GPIO harness route. A directly driven cell
-    // needs eight conductors, so the four-contact dock cannot carry this build.
-    translate([0, pod_width/2, 7])
-        cube([15, pod_wall + 2, 6], center=true);
-}
-
-// v6.1b: REAL switch retention. The old "pockets + snap nibs" were geometry errors —
-// the pocket cut into open interior air and the nibs floated 5mm off the wall
-// (disconnected blobs in the STL). Nothing took the button press force: pressing a
-// nav cap would simply shove the switch backwards into the pod.
-// New: one cage per switch — two side fins + a solid BACK wall, all rising from the
-// pod floor (zero overhang in the upright print). Press force path:
-// front wall → switch body → back wall → floor. Switch drops in from the top,
-// rests on two corner tabs, leads pointing UP/DOWN (legs vertical — side-leg
-// orientation would foul the fins). Secure with a dab of hot glue after testing.
-module switch_cages() {
-    y_in   = -pod_width/2 + pod_wall;  // inner face of front wall
-    sw_front = nav_flange_h + nav_plunger_gap;   // plunger tip, from the wall face
-    depth  = sw_front + 5.0 + 0.2;   // 6x6x5 switch (plunger included) + play
-    bw_t   = 2;     // back wall thickness
-    fin_t  = 2;     // side fin thickness
-    slot_w = sw_body;            // 6.4 (6mm switch + clearance)
-    z_bot  = pod_floor;          // start at floor — printable upright
-    z_top  = nav_z + 6;          // ~6mm above switch top for finger access
-    tab    = 1.6;   // shelf tabs under the switch body corners (set its height;
-                    // minor FDM sag on their underside is fine)
-    sw_bot = nav_z - 3;          // bottom of the 6mm switch body
-    for(nx = nav_x_positions) {
-        // Side fins
-        for(sx = [-1, 1])
-            translate([nx + sx * slot_w/2 + (sx < 0 ? -fin_t : 0), y_in + sw_front, z_bot])
-                cube([fin_t, depth - sw_front, z_top - z_bot]);
-        // Back wall (takes the press force)
-        translate([nx - slot_w/2 - fin_t, y_in + depth, z_bot])
-            cube([slot_w + 2 * fin_t, bw_t, z_top - z_bot]);
-        // Corner shelf tabs — switch body rests here, bottom legs hang in the
-        // 3.2mm gap between the tabs
-        for(sx = [-1, 1])
-            translate([nx + sx * slot_w/2 + (sx < 0 ? 0 : -tab), y_in + sw_front, sw_bot - 1.6])
-                cube([tab, depth - sw_front, 1.6]);
-    }
-}
-
-module wire_tie_post(px, py) {
-    translate([px, py, pod_floor]) {
+// Two rails rise from the floor beside the outer buttons. The switch bar slides down
+// their slots from the top and rests on the floor. A button press pushes the bar back
+// against the slot rear faces.
+module switch_bar_rails() {
+    top = bar_top_z + 1;
+    for (sx = [-1, 1]) mirror([sx < 0 ? 1 : 0, 0, 0])
         difference() {
-            cylinder(d=tie_post_dia, h=tie_post_h, $fn=30);
-            translate([-tie_post_dia/2 - 1, -tie_slot_w/2,
-                       tie_post_h/2 - tie_slot_h/2])
-                cube([tie_post_dia + 2, tie_slot_w, tie_slot_h]);
+            translate([rail_in_x, pod_y_in - 0.1, pod_floor - 0.1])
+                cube([pod_int_length/2 - rail_in_x + 0.2, bar_y1 + 2.5 - pod_y_in, top - pod_floor + 0.1]);
+            translate([rail_in_x - 1, bar_y0 - bar_fit, pod_floor])
+                cube([bar_half + bar_fit - rail_in_x + 1, bar_y1 - bar_y0 + 2 * bar_fit, top]);
+        }
+}
+
+// Full-height corner posts for the lid screws, merged into both walls.
+module lid_screw_posts() {
+    for (p = lid_screw_xy) {
+        sx = sign(p[0]); sy = sign(p[1]);
+        difference() {
+            hull() {
+                translate([p[0], p[1], pod_floor - 0.1]) cylinder(d = lid_post_d, h = shell_h - pod_floor + 0.1, $fn = 48);
+                translate([sx * (pod_int_length/2 + 0.5) - 0.5, sy * (pod_int_width/2 + 0.5) - 0.5, pod_floor - 0.1])
+                    cube([1, 1, shell_h - pod_floor + 0.1]);
+            }
+            translate([p[0], p[1], shell_h - insert_m2_depth]) cylinder(d = insert_m2_dia, h = insert_m2_depth + 1, $fn = 32);
+            translate([p[0], p[1], shell_h - insert_m2_depth - 8]) cylinder(d = lid_boss_tap, h = 9, $fn = 24);
         }
     }
 }
@@ -184,27 +160,6 @@ module nav_count_grooves() {
     }
 }
 
-// USB-cutout sacrificial bridge REMOVED (v7.4) — the cutout is a 10mm span, which any
-// slicer bridges unaided. See the note in outer_box.scad. Do not add it back.
-
-module lid_screw_bosses() {
-    // 2× bosses on shell top rim for M2 lid screws (F14 fix)
-    for(sx = [-1, 1]) {
-        translate([sx * lid_screw_x, 0, shell_h - 8])
-            difference() {
-                union() {
-                    cylinder(d=lid_boss_d,h=8,$fn=30);
-                    translate([0,0,-3]) cylinder(d1=1.2,d2=lid_boss_d,h=3.05,$fn=30);
-                }
-                translate([0, 0, -1])
-                    cylinder(d=lid_boss_tap, h=10, $fn=20);
-                // brass insert bore at the TOP, where the lid screw enters
-                translate([0, 0, 8 - insert_m2_depth])
-                    cylinder(d=insert_m2_dia, h=insert_m2_depth + 1, $fn=30);
-            }
-    }
-}
-
 // --- MAIN SHELL MODULE ---
 
 module esp32_pod_shell() {
@@ -213,8 +168,8 @@ module esp32_pod_shell() {
             pod_rounded_box(pod_length, pod_width, shell_h, pod_fillet);
 
             shell_internal_cavity();
-            // usb_cutout();   // removed 2026-11-18: the DC jack powers the pod; flash the board before it goes in
-            rear_harness_cutout();
+            // no USB opening: the DC jack powers the pod; flash the board before it goes in
+            // no rear wire opening: the cell wires pass through the dock window on +X
             nav_button_holes();
             dock_receiver_cutout();
             magnet_pockets();
@@ -224,13 +179,11 @@ module esp32_pod_shell() {
 
         // Positive interior features
         header_socket_decks();
-        switch_cages();       // v6.1b: real switch retention (old nibs were floating)
-        wire_tie_post(power_tie_x, power_tie_y);
-        wire_tie_post(0, 26);  // direct-GPIO rear harness strain relief
+        switch_bar_rails();   // the switch bar (esp32_pod_switch_bar.scad) slides into these
         // v6.2: lid_locating_lip() REMOVED — the new over-cap lid locates with an outer
         // ±Y skirt, so the inner lip is redundant and would foul the skirt. Module kept
         // below (unused) for reference.
-        lid_screw_bosses();
+        lid_screw_posts();
     }
 }
 
