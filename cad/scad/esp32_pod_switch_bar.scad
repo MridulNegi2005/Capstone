@@ -8,6 +8,7 @@
 // 3. Solder the wires on the legs behind the bar.
 // 4. Slide the bar down the two shell rails until it rests on the floor.
 // The bar sits 0.15 mm behind the button flanges; a press closes the switch.
+// The bar is full height: the lid stops it from lifting out of the rails.
 // =========================================================
 
 include <esp32_pod_params.scad>
@@ -24,6 +25,8 @@ module switch_bar() {
             for (sx = [-1, 1])
                 translate([nx + sx * sw_leg_x - 0.8, bar_y0, nav_z - 3.4]) cube([1.6, bar_d + 1, 6.8]);
         }
+        // window above the switches: less plastic, and a way through for the switch wires
+        translate([-bar_half + 4, bar_y0 - 1, nav_z + 7]) cube([2 * bar_half - 8, bar_d + 2, bar_top_z - 3 - nav_z - 7]);
     }
 }
 

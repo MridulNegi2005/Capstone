@@ -6,11 +6,11 @@
 // PRINTABLE PART 1 of 3. Pair with esp32_pod_lid.scad and esp32_pod_switch_bar.scad.
 //
 // Pod is 68 x 68 x 58 with the lid, the same as a cell.
-// Inside: two header decks for the ESP32 (the thin ribs hold the female header
-// strips 5 mm above the floor, with room for soldered wires under them), two rails
-// for the switch bar behind the buttons, and three corner posts for the lid screws.
-// Assembly: buttons through the front wall from inside, then the switch bar down
-// the rails, then the ESP32, then the lid. Cell wires leave through the dock window.
+// Inside: a snap-in holder for the ESP32 DevKit (pins down, Dupont plugs on the pins),
+// two rails for the switch bar behind the buttons, and three corner posts for the lid
+// screws. Assembly: buttons through the front wall from inside, switch bar down the
+// rails, ESP32 pressed into its hooks, lid on. The lid stops the switch bar from
+// lifting. Cell wires leave through the dock window.
 //
 // Print orientation: upright (open top facing up).
 // Material: PETG.
@@ -71,31 +71,24 @@ module antenna_grille() {
 
 // --- INTERIOR FEATURE MODULES ---
 
-module header_socket_channels() {
-    // Retired: the 1mm blind floor recess left nowhere for 30 socket tails,
-    // solder joints, or wires. Raised prewired decks below replace it.
-}
-
-module header_socket_decks() {
-    // Cross-ribs land between the 2.54mm pin positions, supporting each socket
-    // body at z=8 while leaving 5mm beneath it for pre-soldered tails and wires.
-    rib_x = [-6.5, -2.5, 2.5, 6.5];
-    rib_w = 0.8;
-    end_t = 1.5;
-    for(sy = [-1, 1]) {
-        for(rx = rib_x)
-            translate([devkit_x_offset + rx*2.54 - rib_w/2,
-                       sy*hdr_row_pitch/2 - hdr_cradle_w/2,
-                       pod_floor - 0.1])
-                cube([rib_w, hdr_cradle_w, hdr_tail_space + 0.1]);
-
-        // Connected end posts stop longitudinal movement and rise 3mm above
-        // the socket-body seat. Glue only the socket plastic after a dry fit.
-        for(sx = [-1, 1]) {
-            translate([devkit_x_offset + sx*(hdr_cradle_len/2 + end_t/2) - end_t/2,
-                       sy*hdr_row_pitch/2 - hdr_cradle_w/2,
-                       pod_floor - 0.1])
-                cube([end_t, hdr_cradle_w, hdr_tail_space + 3.1]);
+// Board holder: at each board corner, a support under the board end, a side stop, and
+// a snap hook. Push the board straight down: the hooks bend out and click over the
+// board top. To remove it, bend the two hooks of one end outward.
+module board_holder() {
+    t = board_hook_t; top = board_under_z + 1.6;
+    for (e = [-1, 1], sy = [-1, 1]) {
+        ex = devkit_x_offset + e * devkit_length/2;   // board end face
+        mirror([e < 0 ? 1 : 0, 0, 0]) mirror([0, sy < 0 ? 1 : 0, 0])
+        translate([e < 0 ? -ex : ex, 0, 0]) {     // local: board end at x = 0, board on x < 0
+            y0 = board_hook_y[0]; y1 = board_hook_y[1];
+            translate([-board_end_rest, y0, pod_floor - 0.1]) cube([board_end_rest - 0.3, y1 - y0, board_under_z - pod_floor + 0.1]);   // support; 0.55 slot to the hook
+            translate([-0.5, y0, pod_floor - 0.1]) cube([0.8, y1 - y0, 13 - pod_floor + 0.1]);   // joins support and hook below z = 13
+            translate([-board_end_rest, devkit_width/2 + board_side_gap, pod_floor - 0.1]) cube([board_end_rest, 1.6, top + 1 - pod_floor + 0.1]);   // side stop
+            translate([0.25, y0, pod_floor - 0.1]) cube([t, y1 - y0, top + 0.15 + 1.4 - pod_floor + 0.1]);   // hook arm, free above z = 13
+            translate([0, 0, top + 0.15]) hull() {   // lip with a ramp on top
+                translate([-board_hook_lip, y0, 0]) cube([board_hook_lip + 0.25 + 0.01, y1 - y0, 0.4]);
+                translate([0.25, y0, 1.4 - 0.01]) cube([0.01, y1 - y0, 0.01]);
+            }
         }
     }
 }
@@ -104,7 +97,7 @@ module header_socket_decks() {
 // their slots from the top and rests on the floor. A button press pushes the bar back
 // against the slot rear faces.
 module switch_bar_rails() {
-    top = bar_top_z + 1;
+    top = rail_top_z;
     for (sx = [-1, 1]) mirror([sx < 0 ? 1 : 0, 0, 0])
         difference() {
             translate([rail_in_x, pod_y_in - 0.1, pod_floor - 0.1])
@@ -178,7 +171,7 @@ module esp32_pod_shell() {
         }
 
         // Positive interior features
-        header_socket_decks();
+        board_holder();       // DevKit on its own pins, held by four snap hooks
         switch_bar_rails();   // the switch bar (esp32_pod_switch_bar.scad) slides into these
         // v6.2: lid_locating_lip() REMOVED — the new over-cap lid locates with an outer
         // ±Y skirt, so the inner lip is redundant and would foul the skirt. Module kept

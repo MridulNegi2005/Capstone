@@ -58,7 +58,7 @@ This is the cheapest setting, and the finger sheets need it (see the rules below
 | `finger_sheet_100_stiff.stl` | 2 | 58 x 56 x 2.8 | 5 | 100% | Flat spring sheet, stiff (one spare). |
 | `brain_pod_shell.stl` | 1 | 68 x 68 x 54 | 4 | 20% | Brain pod body. Holds the ESP32 and the three buttons. |
 | `brain_pod_lid.stl` | 1 | 68 x 68 x 4 | 3 | 20% | Brain pod lid. |
-| `brain_pod_switch_bar.stl` | 1 | 42 x 27.4 x 5.2 | 3 | 20% | Holds the three button switches. Print it on its back face. |
+| `brain_pod_switch_bar.stl` | 1 | 42 x 50.7 x 5.2 | 3 | 20% | Holds the three button switches. Print it on its back face. |
 
 Use 4 top and 4 bottom layers on all parts unless the table says different. Use the default pattern for infill.
 

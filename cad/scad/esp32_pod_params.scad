@@ -61,7 +61,18 @@ hdr_cradle_len   = 40.4;   // 40.0mm body + 0.4mm end clearance
 // has to reach inboard to seat (was 6.25mm, now 2.25mm), and still leaves 6.25mm
 // at the +X end for the pogo/dock wiring.
 //   board spans x = -2 +/- 25.75 = -27.75 .. +23.75, inside a +/-30 cavity.
-devkit_x_offset  = -2;
+devkit_x_offset  = -1.5;   // 2026-11-19: -2 -> -1.5, so the -X snap hook has room to bend out
+
+// --- BOARD HOLDER (no header strips: the DevKit's own pins point down, free for Dupont plugs) ---
+// Four corner supports carry the board ends (the 15-pin rows stop about 6.7 mm short of each
+// end). Two snap hooks per end hold it down. Board underside at 28: 2.5 pin spacer + 14
+// Dupont housing + 8.5 mm to bend the wires above the floor.
+board_hold_under = 28;
+board_end_rest   = 3.0;    // support length under each board end
+board_hook_y     = [10.5, 14.5];   // hooks, supports and stops sit at |y| 10.5..14.5 (clear of the module and the dock window)
+board_hook_t     = 1.6;    // hook arm thickness (bends out when the board goes in)
+board_hook_lip   = 0.7;    // lip over the board edge
+board_side_gap   = 0.3;
 
 // --- OWNED PANEL DC JACK (through the LID) ---
 // Measured 2026-11-19: thread 11.5 (outside of the thread), front flange 14.0 x 1.8. The flange sits in a
@@ -84,7 +95,7 @@ power_cable_y       = 20;    // inner wall at 30: 30 - 20 = 10 > 9
 // reducing it to 7mm would regress the cable-body clearance fixed in v7.5.
 usb_w            = 14;     // Fixed service envelope; measure only unusually large cables
 usb_h            = 12;     // conservative service envelope, z=14..26
-board_under_z    = hdr_body_bottom_z + hdr_strip_h; // nominal 16.5
+board_under_z    = board_hold_under;
 usb_z            = 14;
 
 // --- POGO INTERFACE (+X dock wall) ---
@@ -146,7 +157,8 @@ sw_plunger       = 1.5;
 sw_leg_x         = 3.25;   // legs at x = +/-3.25 (6.5 apart), pointing back through the bar
 bar_back_t       = 1.6;
 bar_half         = 21;     // bar runs x = -21..21
-bar_top_z        = nav_z + 6;
+bar_top_z        = pod_height - lid_h - 0.3;   // full height: the lid stops the bar from lifting out
+rail_top_z       = nav_z + 7;   // rails only need to carry the press force near the switches
 rail_in_x        = 19.3;   // rail inner face: 0.3 clear of the d10 flange at x = 14
 bar_fit          = 0.2;    // slot clearance on every side
 pod_y_in         = -pod_width/2 + pod_wall;                                // inner face of the front wall
