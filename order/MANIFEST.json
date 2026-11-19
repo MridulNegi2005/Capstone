@@ -186,8 +186,8 @@
       68.0,
       54.0
     ],
-    "volume_cm3": 76.35,
-    "sha256": "f89bc370f21e568bbda08ab5798a7c86e7df9046d41cf12cb542cf47b16dce62"
+    "volume_cm3": 76.41,
+    "sha256": "3cb063aac839479087a4c935d26dbffc5816e5139f739516d71adafe8d32a009"
   },
   "petg/brain_pod_lid.stl": {
     "quantity": 1,

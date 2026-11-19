@@ -41,8 +41,11 @@ pod_int_width = pod_width - 2 * pod_wall;  // 60mm
 // Board: ~51.5 × 28mm, 15 pins/side, measured pin-row pitch 25.6mm (M21)
 // Two 1×15 female header strips sit in printed channels on the floor.
 // DevKit's male pins plug straight down — zero soldering, fully removable.
-devkit_length    = 51.5;   // LIKELY (M19) — matching USB-C CH340C 30-pin listings
-devkit_width     = 28.0;   // LIKELY (M20) — matching board family; listings reach 28.5
+devkit_length    = 51.8;   // MEASURED 2026-11-19 (board only; the USB-C sticks out 1.7 more, 53.5 in all)
+devkit_width     = 28.5;   // MEASURED 2026-11-19
+devkit_usb_proud = 1.7;    // USB-C past the board end, at the -X end
+devkit_pins_usb_end = 8.0; // MEASURED: board edge to the end of the pin rows, USB end
+devkit_pins_far_end = 5.3; // MEASURED: the same at the other end
 
 // M18: 15 pins per side / 30 total. M21: 25.6mm centre-to-centre on the owned
 // USB-C board. This is close to the nominal 1.0" (25.4mm) family, but the owned
@@ -61,11 +64,11 @@ hdr_cradle_len   = 40.4;   // 40.0mm body + 0.4mm end clearance
 // has to reach inboard to seat (was 6.25mm, now 2.25mm), and still leaves 6.25mm
 // at the +X end for the pogo/dock wiring.
 //   board spans x = -2 +/- 25.75 = -27.75 .. +23.75, inside a +/-30 cavity.
-devkit_x_offset  = -1.5;   // 2026-11-19: -2 -> -1.5, so the -X snap hook has room to bend out
+devkit_x_offset  = -1;     // 2026-11-19: -2 -> -1, so the -X snap hook has room to bend out past the USB end
 
 // --- BOARD HOLDER (no header strips: the DevKit's own pins point down, free for Dupont plugs) ---
-// Four corner supports carry the board ends (the 15-pin rows stop about 6.7 mm short of each
-// end). Two snap hooks per end hold it down. Board underside at 28: 2.5 pin spacer + 14
+// Four corner supports carry the board ends (the pin rows stop 8.0 and 5.3 mm short of the
+// ends; the supports are 3.0 long). Two snap hooks per end hold it down. Board underside at 28: 2.5 pin spacer + 14
 // Dupont housing + 8.5 mm to bend the wires above the floor.
 board_hold_under = 28;
 board_end_rest   = 3.0;    // support length under each board end
