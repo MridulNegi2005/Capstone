@@ -64,13 +64,13 @@ hdr_cradle_len   = 40.4;   // 40.0mm body + 0.4mm end clearance
 devkit_x_offset  = -2;
 
 // --- OWNED PANEL DC JACK (through the LID) ---
-// Measured 2026-11-18: thread 10.3, front flange 14.0 x 1.8. The flange sits in a
+// Measured 2026-11-19: thread 11.5 (outside of the thread), front flange 14.0 x 1.8. The flange sits in a
 // recess, flush with the lid top (58, level with the cell top plate). The lid is
 // 2.2 mm under the flange; the hex nut tightens on the flat lid underside.
-power_jack_hole     = 10.8;  // 10.3 thread + 0.5 (FDM holes print about 0.3 small)
+power_jack_hole     = 12.0;  // 11.5 thread + 0.5 (FDM holes print about 0.3 small)
 power_jack_flange_d = 14.6;  // 14.0 flange + 0.6
 power_jack_flange_h = 1.8;   // flange thickness: flush, 9 x 0.2 layers
-power_jack_nut_d    = 18.0;  // turning room kept clear inside the pod (nut <= 17 across corners)
+power_jack_nut_d    = 19.0;  // turning room kept clear inside the pod (nut <= 18 across corners)
 power_cable_x       = -20;
 power_cable_y       = 20;    // inner wall at 30: 30 - 20 = 10 > 9
 // --- USB CUTOUT (-X end wall) ---
