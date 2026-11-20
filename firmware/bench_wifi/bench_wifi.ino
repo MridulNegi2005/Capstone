@@ -25,9 +25,16 @@ WebServer server(80);
 uint8_t mcp = 0;
 int hall = -1;
 unsigned long hallChanges = 0, i2cErrors = 0, lastHallPoll = 0;
-int phase = 0, dir = 0;
-long stepsLeft = 0, stepsDone = 0, position = 0;
-unsigned long stepUs = 1200, lastStep = 0;
+int phase = 0;
+volatile int dir = 0;
+volatile long stepsLeft = 0, stepsDone = 0, position = 0;
+volatile unsigned long stepUs = 1000;
+unsigned long lastStep = 0;
+
+// The web server runs on core 0; all I2C stays in loop() on core 1.
+volatile int reqDir = 0; volatile long reqSteps = 0;
+volatile bool reqStop = false, reqScan = false;
+SemaphoreHandle_t logLock;
 bool apMode = false;
 const char *resetText = "";
 
@@ -39,9 +46,11 @@ void logf(const char *fmt, ...) {
   char line[140];
   snprintf(line, sizeof line, "[%7.1fs] %s", millis() / 1000.0, b);
   Serial.println(line);
+  xSemaphoreTake(logLock, portMAX_DELAY);
   logBuf[logHead] = line;
   logHead = (logHead + 1) % 24;
   if (logCount < 24) logCount++;
+  xSemaphoreGive(logLock);
 }
 
 bool wr(uint8_t reg, uint8_t val) {
@@ -119,7 +128,7 @@ input{font:inherit;width:90px;padding:8px;border-radius:8px;border:1px solid var
 <button class="p" onclick="go('/move?dir=-1&steps=4096')">One turn back</button>
 <button onclick="go('/move?dir=1&steps=512')">1/8 turn</button>
 <button onclick="go('/stop')">Stop</button><button onclick="go('/scan')">Rescan I2C</button>
-<span>us/step <input id="us" type="number" min="800" max="5000" step="100" value="1200" onchange="go('/speed?us='+this.value)"></span>
+<span>us/step <input id="us" type="number" min="700" max="5000" step="100" value="1000" onchange="go('/speed?us='+this.value)"></span>
 </div><div style="margin-top:10px"><progress id="pg" max="1" value="0"></progress>
 <div class="k">motor: <b id="ms">idle</b> &middot; position <b id="pos">0</b> half-steps</div></div></div>
 <div class="card grid">
@@ -159,11 +168,13 @@ void handleStatus() {
   j += ",\"reset\":\"" + String(resetText) + "\",\"uptime\":" + String(millis());
   j += ",\"ap\":" + String(apMode ? "true" : "false") + ",\"rssi\":" + String(WiFi.RSSI());
   j += ",\"heap\":" + String(ESP.getFreeHeap()) + ",\"log\":[";
+  xSemaphoreTake(logLock, portMAX_DELAY);
   for (int i = 0; i < logCount; i++) {
     int k = (logHead - logCount + i + 24) % 24;
     if (i) j += ",";
     j += "\"" + logBuf[k] + "\"";
   }
+  xSemaphoreGive(logLock);
   j += "]}";
   server.send(200, "application/json", j);
 }
@@ -172,34 +183,14 @@ void setupWeb() {
   server.on("/", [] { server.send_P(200, "text/html", PAGE); });
   server.on("/status", handleStatus);
   server.on("/move", [] {
-    int d = server.arg("dir").toInt() >= 0 ? 1 : -1;
-    long n = constrain(server.arg("steps").toInt(), 1, 40960);
-    startMove(d, n);
+    reqSteps = constrain(server.arg("steps").toInt(), 1, 40960);
+    reqDir = server.arg("dir").toInt() >= 0 ? 1 : -1;
     server.send(200, "text/plain", "ok");
   });
-  server.on("/diag", [] {
-    String r;
-    Wire.end();
-    pinMode(SDA_PIN, INPUT); pinMode(SCL_PIN, INPUT);
-    delay(2);
-    r += "idle levels (1 = pulled up OK): SDA=" + String(digitalRead(SDA_PIN)) + " SCL=" + String(digitalRead(SCL_PIN)) + "\n";
-    Wire.begin(SDA_PIN, SCL_PIN, 100000);
-    Wire.setTimeOut(20);
-    int found = 0;
-    for (uint8_t a = 1; a < 127; a++) {
-      Wire.beginTransmission(a);
-      uint8_t e = Wire.endTransmission();
-      if (e == 0) { r += "found 0x" + String(a, HEX) + "\n"; found++; }
-      else if (e != 2) r += "addr 0x" + String(a, HEX) + " error " + String(e) + "\n";
-    }
-    r += "devices found: " + String(found) + "\n";
-    logf("diag: SDA/SCL idle and full scan done, %d device(s)", found);
-    server.send(200, "text/plain", r);
-  });
-  server.on("/stop",[] { stopMotor("stopped"); server.send(200, "text/plain", "ok"); });
-  server.on("/scan", [] { scan(); server.send(200, "text/plain", "ok"); });
+  server.on("/stop", [] { reqStop = true; server.send(200, "text/plain", "ok"); });
+  server.on("/scan", [] { reqScan = true; server.send(200, "text/plain", "ok"); });
   server.on("/speed", [] {
-    stepUs = constrain(server.arg("us").toInt(), 800, 5000);
+    stepUs = constrain(server.arg("us").toInt(), 700, 5000);
     logf("speed: %lu us/step", stepUs);
     server.send(200, "text/plain", "ok");
   });
@@ -224,8 +215,16 @@ void setupWifi() {
   MDNS.addService("http", "tcp", 80);
   ArduinoOTA.setHostname("braillix");
   ArduinoOTA.setPassword(OTA_PASSWORD);
-  ArduinoOTA.onStart([] { stopMotor("stopped for update"); });
+  ArduinoOTA.onStart([] { reqStop = true; });
   ArduinoOTA.begin();
+}
+
+void webLoop(void *) {
+  for (;;) {
+    ArduinoOTA.handle();
+    server.handleClient();
+    vTaskDelay(1);
+  }
 }
 
 void setup() {
@@ -239,17 +238,20 @@ void setup() {
     case ESP_RST_EXT: resetText = "reset button"; break;
     default: resetText = "other"; break;
   }
+  logLock = xSemaphoreCreateMutex();
   logf("Braillix WiFi bench test, last reset: %s", resetText);
   Wire.begin(SDA_PIN, SCL_PIN, 100000);
   Wire.setTimeOut(20);
   scan();
   setupWifi();
   setupWeb();
+  xTaskCreatePinnedToCore(webLoop, "web", 8192, nullptr, 1, nullptr, 0);
 }
 
 void loop() {
-  ArduinoOTA.handle();
-  server.handleClient();
+  if (reqScan) { reqScan = false; scan(); }
+  if (reqStop) { reqStop = false; stopMotor("stopped"); }
+  if (reqDir) { startMove(reqDir, reqSteps); reqDir = 0; }
 
   if (dir != 0 && micros() - lastStep >= stepUs) {
     lastStep = micros();
