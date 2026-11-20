@@ -92,6 +92,15 @@ void scan() {
   hall = -1;
 }
 
+unsigned long recoveries = 0;
+bool recover() {
+  busReset();
+  recoveries++;
+  bool ok = wr(IODIRA, 0x00) && wr(IODIRB, 0x7F) && wr(GPPUB, 0x01);
+  logf("i2c: bus reset #%lu %s", recoveries, ok ? "recovered" : "FAILED");
+  return ok;
+}
+
 void startMove(int d, long steps) {
   if (!mcp) { logf("motor: no MCP23017, cannot move"); return; }
   dir = d; stepsLeft = steps; stepsDone = 0;
@@ -133,7 +142,7 @@ input{font:inherit;width:90px;padding:8px;border-radius:8px;border:1px solid var
 <div class="k">motor: <b id="ms">idle</b> &middot; position <b id="pos">0</b> half-steps</div></div></div>
 <div class="card grid">
 <div><div class="k">MCP23017</div><div class="v" id="mcp">-</div></div>
-<div><div class="k">I2C errors</div><div class="v" id="ie">0</div></div>
+<div><div class="k">I2C errors / bus resets</div><div class="v" id="ie">0</div></div>
 <div><div class="k">Last reset</div><div class="v" id="rr">-</div></div>
 <div><div class="k">Uptime</div><div class="v" id="up">-</div></div>
 <div><div class="k">WiFi</div><div class="v" id="wf">-</div></div>
@@ -147,7 +156,7 @@ async function tick(){try{const s=await(await fetch('/status',{cache:'no-store'}
 $('conn').textContent='live';$('conn').className='k';
 const h=$('hall');h.textContent=s.hall<0?'no reading':(s.hall?'no magnet':'MAGNET DETECTED');h.className=s.hall==0?'on':'';
 $('hc').textContent=s.hallChanges;$('mcp').textContent=s.mcp?'0x'+s.mcp.toString(16).toUpperCase():'NOT FOUND';
-$('mcp').className='v'+(s.mcp?'':' bad');$('ie').textContent=s.i2cErrors;$('ie').className='v'+(s.i2cErrors?' bad':'');
+$('mcp').className='v'+(s.mcp?'':' bad');$('ie').textContent=s.i2cErrors+' / '+s.recoveries;$('ie').className='v'+(s.i2cErrors?' bad':'');
 $('rr').textContent=s.reset;$('rr').className='v'+(s.reset=='BROWNOUT'?' bad':'');
 $('up').textContent=Math.floor(s.uptime/1000)+' s';$('wf').textContent=s.ap?'own AP':(s.rssi+' dBm');
 $('hp').textContent=Math.round(s.heap/1024)+' KB';$('pos').textContent=s.position;
@@ -161,7 +170,7 @@ setInterval(tick,300);tick();
 void handleStatus() {
   String j = "{";
   j += "\"hall\":" + String(hall) + ",\"hallChanges\":" + String(hallChanges);
-  j += ",\"mcp\":" + String(mcp) + ",\"i2cErrors\":" + String(i2cErrors);
+  j += ",\"mcp\":" + String(mcp) + ",\"i2cErrors\":" + String(i2cErrors) + ",\"recoveries\":" + String(recoveries);
   j += ",\"moving\":" + String(dir != 0 ? "true" : "false") + ",\"dir\":" + String(dir);
   j += ",\"stepsDone\":" + String(stepsDone) + ",\"stepsLeft\":" + String(stepsLeft);
   j += ",\"position\":" + String(position) + ",\"stepUs\":" + String(stepUs);
@@ -265,15 +274,18 @@ void loop() {
   if (dir != 0 && micros() - lastStep >= rampUs()) {
     lastStep = micros();
     phase = (phase + dir + 8) % 8;
-    if (!wr(OLATA, HALF[phase])) { stopMotor("I2C write FAILED"); return; }
+    if (!wr(OLATA, HALF[phase]) && !(recover() && wr(OLATA, HALF[phase]))) { stopMotor("I2C write FAILED"); return; }
     position += dir; stepsDone++;
     if (--stepsLeft <= 0) stopMotor("done");
   }
 
   if (mcp && millis() - lastHallPoll >= 10) {
     lastHallPoll = millis();
+    static int badReads = 0;
     int b = rd(GPIOB);
+    if (b < 0 && ++badReads >= 5) { badReads = 0; recover(); }
     if (b >= 0) {
+      badReads = 0;
       int h = b & 1;
       if (h != hall) {
         if (hall != -1) hallChanges++;
