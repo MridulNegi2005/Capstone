@@ -219,6 +219,15 @@ void setupWifi() {
   ArduinoOTA.begin();
 }
 
+// Linear ramp from START_US to stepUs over RAMP steps at both ends of a move.
+const unsigned long START_US = 2500;
+const long RAMP = 200;
+unsigned long rampUs() {
+  long k = min((long)stepsDone, (long)stepsLeft);
+  if (k >= RAMP || stepUs >= START_US) return stepUs;
+  return START_US - (START_US - stepUs) * k / RAMP;
+}
+
 void webLoop(void *) {
   for (;;) {
     ArduinoOTA.handle();
@@ -253,7 +262,7 @@ void loop() {
   if (reqStop) { reqStop = false; stopMotor("stopped"); }
   if (reqDir) { startMove(reqDir, reqSteps); reqDir = 0; }
 
-  if (dir != 0 && micros() - lastStep >= stepUs) {
+  if (dir != 0 && micros() - lastStep >= rampUs()) {
     lastStep = micros();
     phase = (phase + dir + 8) % 8;
     if (!wr(OLATA, HALF[phase])) { stopMotor("I2C write FAILED"); return; }
