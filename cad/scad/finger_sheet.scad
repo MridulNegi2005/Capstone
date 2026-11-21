@@ -1,11 +1,16 @@
 // Printed return-spring sheet. See the finger_* block in mech_layout.scad.
 // Built in the assembled frame: the sheet top touches the top-plate underside.
-// print_finger_sheet() lays it flat for the printer, ridges up.
+// print_finger_sheet() lays it flat for the printer, ridges up. It must be a
+// ROTATION: the six tongues are not symmetric, so a mirror prints the mirror-image
+// sheet, which only fits the top plate upside down.
 include <mech_layout.scad>
 
 ridge_len = 2.6;     // across the beam; the beam is link_thickness wide
 ridge_w   = 1.2;     // along the beam
 ridge_r   = 0.6;     // rounded contact edge
+mark_d    = 1.6;     // orientation dot, engraved in the top face at the -X,+Y corner (same corner as the comb dot)
+mark_h    = 0.4;
+mark_xy   = [-base_length / 2 + 3.5, base_width / 2 - 3.5];
 
 function tg_a(d) = (dot_pos(d) - foot_pos(d)) / norm(dot_pos(d) - foot_pos(d));
 
@@ -42,20 +47,26 @@ module ridge(d) {
 }
 
 module finger_sheet() {
-    translate([0, 0, plate_under_z - finger_frame_t])
-        linear_extrude(finger_frame_t) frame2d();
+    difference() {
+        translate([0, 0, plate_under_z - finger_frame_t])
+            linear_extrude(finger_frame_t) frame2d();
+        translate([mark_xy[0], mark_xy[1], plate_under_z - mark_h])
+            cylinder(d = mark_d, h = mark_h + 1, $fn = 32);
+    }
     translate([0, 0, plate_under_z - finger_t])
         linear_extrude(finger_t) for (d = [1:6]) tongue2d(d);
     for (d = [1:6]) ridge(d);
 }
 
 // Footprint used by the top plate to cut the relief pockets.
-module finger_relief2d(grow = 0.5) offset(r = grow) for (d = [1:6]) strip2d(d, ridge_w, finger_len, finger_w);
+module finger_relief2d(grow = finger_relief_grow) offset(r = grow) for (d = [1:6]) strip2d(d, ridge_w, finger_len, finger_w);
 
 module print_finger_sheet() {
-    translate([0, 0, plate_under_z]) mirror([0, 0, 1]) finger_sheet();
+    translate([0, 0, plate_under_z]) rotate([180, 0, 0]) finger_sheet();
 }
 
+assert(norm(mark_xy - [-standoff_x, standoff_y]) > 1.6 + mark_d / 2 + 0.8,
+       "orientation dot runs into the corner screw hole");
 assert(beam_top_z - finger_preload + ridge_r * 2 < plate_under_z - finger_t,
        "ridge is shorter than its own rounded tip");
 

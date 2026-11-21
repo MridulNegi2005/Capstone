@@ -53,6 +53,6 @@ for name, stls in ALL.items():
 GCODE = {"first_layer_test": [CAL / "first_layer_test.stl"], "test_cube": [CAL / "test_cube.stl"],
          "finger_sheet_080_and_hall_retainers": [PETG / "finger_sheet_080_normal.stl", PETG / "hall_retainer.stl", PETG / "hall_retainer.stl"]}
 for name, stls in GCODE.items():
-    if ONLY:
-        break
+    if ONLY and name not in ONLY:
+        continue
     slice_to(stls, CAL / f"{name}.gcode")

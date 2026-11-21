@@ -136,8 +136,8 @@
       68.0,
       4.59
     ],
-    "volume_cm3": 14.02,
-    "sha256": "f14be1f7a17032767167377e82e150ec1c5028353af4a059b8cba2a8aea17dfa"
+    "volume_cm3": 13.82,
+    "sha256": "49790dd1c46a8d30400b8262948889877010533760af122c73a170d252abc5f9"
   },
   "petg/hall_retainer.stl": {
     "quantity": 2,
@@ -167,7 +167,7 @@
       2.8
     ],
     "volume_cm3": 3.96,
-    "sha256": "7d7538662c107e282fea752dcaa48ab1af24ff6382b516a9d7153f6d12034bfb"
+    "sha256": "ebc5c0242f98eeff18ad818fee5d5a3121f23ecb40e2f0215bb037dea17b3550"
   },
   "petg/finger_sheet_100_stiff.stl": {
     "quantity": 2,
@@ -177,7 +177,7 @@
       2.8
     ],
     "volume_cm3": 4.01,
-    "sha256": "15d948a36e82d74cb9f2a981b9761c4ec874e21370eb205abc5e3e09fc15a64d"
+    "sha256": "f1e2fbd4ce23fd447fed9fa0bc8512cdbf64ab051bd7e5b8edb9e2341a0fbbcb"
   },
   "petg/brain_pod_shell.stl": {
     "quantity": 1,
