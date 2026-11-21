@@ -25,16 +25,9 @@ WebServer server(80);
 uint8_t mcp = 0;
 int hall = -1;
 unsigned long hallChanges = 0, i2cErrors = 0, lastHallPoll = 0;
-int phase = 0;
-volatile int dir = 0;
-volatile long stepsLeft = 0, stepsDone = 0, position = 0;
-volatile unsigned long stepUs = 1000;
-unsigned long lastStep = 0;
-
-// The web server runs on core 0; all I2C stays in loop() on core 1.
-volatile int reqDir = 0; volatile long reqSteps = 0;
-volatile bool reqStop = false, reqScan = false;
-SemaphoreHandle_t logLock;
+int phase = 0, dir = 0;
+long stepsLeft = 0, stepsDone = 0, position = 0;
+unsigned long stepUs = 1000, lastStep = 0;
 bool apMode = false;
 const char *resetText = "";
 
@@ -46,11 +39,9 @@ void logf(const char *fmt, ...) {
   char line[140];
   snprintf(line, sizeof line, "[%7.1fs] %s", millis() / 1000.0, b);
   Serial.println(line);
-  xSemaphoreTake(logLock, portMAX_DELAY);
   logBuf[logHead] = line;
   logHead = (logHead + 1) % 24;
   if (logCount < 24) logCount++;
-  xSemaphoreGive(logLock);
 }
 
 bool wr(uint8_t reg, uint8_t val) {
@@ -99,6 +90,15 @@ bool recover() {
   bool ok = wr(IODIRA, 0x00) && wr(IODIRB, 0x7F) && wr(GPPUB, 0x01);
   logf("i2c: bus reset #%lu %s", recoveries, ok ? "recovered" : "FAILED");
   return ok;
+}
+
+// Linear ramp from START_US to stepUs over RAMP steps at both ends of a move.
+const unsigned long START_US = 1500;
+const long RAMP = 60;
+unsigned long rampUs() {
+  long k = min(stepsDone, stepsLeft);
+  if (k >= RAMP || stepUs >= START_US) return stepUs;
+  return START_US - (START_US - stepUs) * k / RAMP;
 }
 
 void startMove(int d, long steps) {
@@ -177,13 +177,11 @@ void handleStatus() {
   j += ",\"reset\":\"" + String(resetText) + "\",\"uptime\":" + String(millis());
   j += ",\"ap\":" + String(apMode ? "true" : "false") + ",\"rssi\":" + String(WiFi.RSSI());
   j += ",\"heap\":" + String(ESP.getFreeHeap()) + ",\"log\":[";
-  xSemaphoreTake(logLock, portMAX_DELAY);
   for (int i = 0; i < logCount; i++) {
     int k = (logHead - logCount + i + 24) % 24;
     if (i) j += ",";
     j += "\"" + logBuf[k] + "\"";
   }
-  xSemaphoreGive(logLock);
   j += "]}";
   server.send(200, "application/json", j);
 }
@@ -192,17 +190,19 @@ void setupWeb() {
   server.on("/", [] { server.send_P(200, "text/html", PAGE); });
   server.on("/status", handleStatus);
   server.on("/move", [] {
-    reqSteps = constrain(server.arg("steps").toInt(), 1, 40960);
-    reqDir = server.arg("dir").toInt() >= 0 ? 1 : -1;
+    int d = server.arg("dir").toInt() >= 0 ? 1 : -1;
+    long n = constrain(server.arg("steps").toInt(), 1, 40960);
+    startMove(d, n);
     server.send(200, "text/plain", "ok");
   });
-  server.on("/stop", [] { reqStop = true; server.send(200, "text/plain", "ok"); });
-  server.on("/scan", [] { reqScan = true; server.send(200, "text/plain", "ok"); });
+  server.on("/stop", [] { stopMotor("stopped"); server.send(200, "text/plain", "ok"); });
+  server.on("/scan", [] { scan(); server.send(200, "text/plain", "ok"); });
   server.on("/speed", [] {
     stepUs = constrain(server.arg("us").toInt(), 700, 5000);
     logf("speed: %lu us/step", stepUs);
     server.send(200, "text/plain", "ok");
   });
+  server.enableDelay(false);   // handleClient() otherwise sleeps 1 ms per call and starves the stepper
   server.begin();
 }
 
@@ -224,25 +224,8 @@ void setupWifi() {
   MDNS.addService("http", "tcp", 80);
   ArduinoOTA.setHostname("braillix");
   ArduinoOTA.setPassword(OTA_PASSWORD);
-  ArduinoOTA.onStart([] { reqStop = true; });
+  ArduinoOTA.onStart([] { stopMotor("stopped for update"); });
   ArduinoOTA.begin();
-}
-
-// Linear ramp from START_US to stepUs over RAMP steps at both ends of a move.
-const unsigned long START_US = 2500;
-const long RAMP = 200;
-unsigned long rampUs() {
-  long k = min((long)stepsDone, (long)stepsLeft);
-  if (k >= RAMP || stepUs >= START_US) return stepUs;
-  return START_US - (START_US - stepUs) * k / RAMP;
-}
-
-void webLoop(void *) {
-  for (;;) {
-    ArduinoOTA.handle();
-    server.handleClient();
-    vTaskDelay(1);
-  }
 }
 
 void setup() {
@@ -256,20 +239,17 @@ void setup() {
     case ESP_RST_EXT: resetText = "reset button"; break;
     default: resetText = "other"; break;
   }
-  logLock = xSemaphoreCreateMutex();
   logf("Braillix WiFi bench test, last reset: %s", resetText);
   Wire.begin(SDA_PIN, SCL_PIN, 100000);
   Wire.setTimeOut(20);
   scan();
   setupWifi();
   setupWeb();
-  xTaskCreatePinnedToCore(webLoop, "web", 8192, nullptr, 1, nullptr, 0);
 }
 
 void loop() {
-  if (reqScan) { reqScan = false; scan(); }
-  if (reqStop) { reqStop = false; stopMotor("stopped"); }
-  if (reqDir) { startMove(reqDir, reqSteps); reqDir = 0; }
+  ArduinoOTA.handle();
+  server.handleClient();
 
   if (dir != 0 && micros() - lastStep >= rampUs()) {
     lastStep = micros();
