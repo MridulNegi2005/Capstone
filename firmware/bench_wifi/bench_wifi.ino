@@ -27,7 +27,7 @@ int hall = -1;
 unsigned long hallChanges = 0, i2cErrors = 0, lastHallPoll = 0;
 int phase = 0, dir = 0;
 long stepsLeft = 0, stepsDone = 0, position = 0;
-unsigned long stepUs = 1000, lastStep = 0;
+unsigned long stepUs = 900, lastStep = 0;
 bool apMode = false;
 const char *resetText = "";
 
@@ -137,7 +137,7 @@ input{font:inherit;width:90px;padding:8px;border-radius:8px;border:1px solid var
 <button class="p" onclick="go('/move?dir=-1&steps=4096')">One turn back</button>
 <button onclick="go('/move?dir=1&steps=512')">1/8 turn</button>
 <button onclick="go('/stop')">Stop</button><button onclick="go('/scan')">Rescan I2C</button>
-<span>us/step <input id="us" type="number" min="700" max="5000" step="100" value="1000" onchange="go('/speed?us='+this.value)"></span>
+<span>us/step <input id="us" type="number" min="700" max="5000" step="100" value="900" onchange="go('/speed?us='+this.value)"></span>
 </div><div style="margin-top:10px"><progress id="pg" max="1" value="0"></progress>
 <div class="k">motor: <b id="ms">idle</b> &middot; position <b id="pos">0</b> half-steps</div></div></div>
 <div class="card grid">
