@@ -23,8 +23,8 @@ Version 2 puts all parts below the base plate on one removable sled. You build a
 | File | Print | Time | Filament |
 |---|---|---|---|
 | `outer_box_v2.scad` | `printing/gcode/v2_1_box.gcode` | 5 h 55 min | 80 g |
-| `electronics_sled_v2.scad` (part="sled") | `printing/gcode/v2_2_sled.gcode` | 1 h 10 min | 10 g |
-| `electronics_sled_v2.scad` (part="yoke") | `printing/gcode/v2_3_pogo_yoke.gcode` | 20 min | 1.3 g |
+| `electronics_sled_v2.scad` | `printing/gcode/v2_2_sled.gcode` | 1 h 10 min | 10 g |
+| `pogo_yoke_v2.scad` | `printing/gcode/v2_3_pogo_yoke.gcode` | 20 min | 1.3 g |
 
 ## Assembly
 
