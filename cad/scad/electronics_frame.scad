@@ -73,17 +73,19 @@ function mcp_holes() = [for (s = [-1, 1], t = [0, 1])
 function clamp_z(z0, z1, a, b) = [max(z0, a), min(z1, b)];
 
 // --- deck ----------------------------------------------------------------------
+// One rounded plate over the motor top with a window round the cam hub, plus the
+// strip to the expander hangers. Every corner is rounded.
 module deck2d() {
+    y_lo = mcp_back_y + pad_t + 0.3;
+    y_hi = drv_l / 2 - drv_hole_in[0] + drv_pw / 2 - 0.3;
+    x_hi = drv_back_x - pad_t - 0.5;
+    xm   = mcp_l / 2 - mcp_hole_in[0] + mcp_pw / 2 - 0.3;
     difference() {
-        union() {
-            translate([-11.5, -21.5]) square([8.0, 43.0]);                             // over both ears
-            for (s = [-1, 1]) {
-                y = s * (drv_l / 2 - drv_hole_in[0]);
-                translate([-7.5, y - drv_pw / 2 + 0.3]) square([drv_back_x - pad_t - 0.5 + 7.5, drv_pw - 0.6]);
-            }
-            xm = mcp_l / 2 - mcp_hole_in[0] + mcp_pw / 2 - 0.3;
-            translate([-xm, mcp_back_y + pad_t + 0.3]) square([2 * xm, 3.0]);
+        offset(r = 1) offset(r = -2) offset(r = 1) union() {
+            translate([-11.5, y_lo]) square([x_hi + 11.5, y_hi - y_lo]);
+            translate([-xm, y_lo]) square([2 * xm, 3.0]);
         }
+        offset(r = 2) offset(delta = -2) translate([-3.5, -13.0]) square([10.0, 25.5]);   // window
         circle(r = hub_clear_r);
     }
 }

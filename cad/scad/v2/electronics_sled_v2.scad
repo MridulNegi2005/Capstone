@@ -1,0 +1,209 @@
+// ELECTRONICS SLED v2 + POGO YOKE v2 - everything below the base plate, built on the
+// table and lowered into outer_box_v2 as one unit.
+//
+// SLED (prints floor down):
+//   * a floor that fills the box, notched round the four corner posts;
+//   * the motor cradle: four legs and a ring. The motor turns 90 degrees from v1, so
+//     its wire block points at the front (-Y) wall. The shaft stays on the box axis,
+//     so the cam, comb, base plate and top plate do not change;
+//   * the MCP23017 lies flat UNDER the motor, between the legs, parts up;
+//   * the ULN2003 stands against the back (+Y) wall, chip side toward the motor;
+//   * four columns that carry the yoke.
+//   Both boards push onto pegs in their corner holes and click under side hooks.
+//
+// YOKE (prints rails down): two rails across the top, and at each end two spring arms
+// that carry a pogo connector (the "inverted U"). Lowering the sled, the connectors
+// ride down the box grooves with the arms bent 1.9 mm inward, then click out into the
+// windows. Two tabs on the front rail hold the motor ears down.
+// Remove: press both pogo faces in from outside and lift by the rails.
+//
+// Mirror-symmetric about x = 0.
+include <../electronics_envelopes.scad>
+include <../motor_spec.scad>
+include <../dock_interface.scad>
+
+// --- shared heights (same stack as v1) --------------------------------------
+box_floor  = 4.0;
+sled_t     = 1.6;
+st         = box_floor + sled_t;           // 5.6, sled top
+mot_seat   = 15.4;                         // can bottom, as v1
+ear_top    = mot_seat + 0.1 + motor_can_h; // 34.5
+base_under = 41.0;
+hall_keep_z = 39.2;                        // Hall retainer hangs below the base plate from here
+inner      = 60;
+gap        = 0.4;                          // sled to walls
+
+can_c  = [0, -motor_shaft_off];            // can centre: the shaft stays at the origin
+ring_r = [motor_can_dia / 2 + 0.7, motor_can_dia / 2 + 2.5];
+ring_h = 4.0;
+leg_d  = 4.0;
+leg_off = [6, 13];                         // from the can centre; clears the MCP board
+
+// --- boards ------------------------------------------------------------------
+pcb_t = pcb;
+uln = [35, 32];                            // board size
+uln_hole_in = 2.2;                         // MEASURED
+uln_hole_d  = 2.2;
+uln_y  = 21.5;                             // board mid-plane: plug clears the can, mount behind it
+uln_z0 = st + 1.0;                         // 6.6
+mcp = [31, 20];
+mcp_hole_in = 1.65;                        // MEASURED
+mcp_hole_d  = 2.0;
+mcp_z0 = st + 2.0;                         // 7.6: pads stand it off its solder joints
+
+pad_t = 2.0; bar_t = 2.4; pw = 3.4;
+peg_len = 1.2;
+hook_t = 1.0; hook_gap = 0.4; hook_lip = 0.5; hook_h = 3.0; hook_play = 0.15;
+
+// --- yoke --------------------------------------------------------------------
+col_xy   = [23, 10.0];                     // clears the motor ears
+col_w    = 3.0;
+rail_z   = 36.8;                           // ULN plug tops out at 36.6
+rail_t   = 2.0;
+rail_y   = [9.0, 11.0];                    // in front of the ULN parts, over the ear plate
+arm_x    = [28.4, 29.6];
+pad_x    = [29.6, 30.0];                   // pushes the connector ear plate into its pocket
+car_z    = [12.0, 19.0];
+car_y    = 14.0;
+tail_win = [6.5, 2.0];                     // opening for the pin tails, half sizes
+
+$fn = 40;
+
+function holes(sz, inset) = [for (sx = [-1, 1], sy = [-1, 1]) [sx * (sz[0] / 2 - inset), sy * (sz[1] / 2 - inset)]];
+
+module corner_notch2d(sx, sy) offset(r = gap) hull() {
+    translate([sx * 26, sy * 21]) circle(d = 7.8);
+    translate([sx * (inner / 2 - 0.5), sy * (inner / 2 - 0.5)]) square(1, center = true);
+}
+
+module floor2d() difference() {
+    offset(r = 1) offset(delta = -1) square(inner - 2 * gap, center = true);
+    for (sx = [-1, 1], sy = [-1, 1]) corner_notch2d(sx, sy);
+}
+
+// --- motor cradle ------------------------------------------------------------
+module cradle() {
+    translate([can_c[0], can_c[1], 0]) {
+        for (sx = [-1, 1], sy = [-1, 1])
+            translate([sx * leg_off[0], sy * leg_off[1], st - 0.01]) cylinder(d = leg_d, h = mot_seat - st + 0.02);
+        difference() {
+            translate([0, 0, mot_seat]) cylinder(r = ring_r[1], h = ring_h, $fn = 96);
+            translate([0, 0, mot_seat - 1]) cylinder(r = ring_r[0], h = ring_h + 2, $fn = 96);
+            translate([-9, -ring_r[1] - 1, mot_seat - 1]) cube([18, 6, ring_h + 2]);   // wire block
+        }
+    }
+}
+
+// --- MCP: flat under the motor, parts up --------------------------------------
+module mcp_mount() {
+    for (h = holes(mcp, mcp_hole_in)) translate([h[0] + can_c[0], h[1] + can_c[1], 0]) {
+        translate([-pw / 2, -pw / 2, st - 0.01]) cube([pw, pw, mcp_z0 - st + 0.01]);
+        translate([0, 0, mcp_z0 - 0.01]) cylinder(d1 = mcp_hole_d - 0.3, d2 = mcp_hole_d - 0.7, h = peg_len + 0.01);
+    }
+    // hooks on the short edges, at the hole rows
+    for (sx = [-1, 1], h = holes(mcp, mcp_hole_in)) if (sign(h[0]) == sx) {
+        xa = sx * (mcp[0] / 2 + hook_gap);
+        xb = xa + sx * hook_t * 0.8;
+        zt = mcp_z0 + pcb_t + hook_play;
+        y0 = h[1] + can_c[1] - hook_h / 2;
+        translate([min(xa, xb), y0, st - 0.01]) cube([abs(xb - xa), hook_h, zt + 0.8 - st + 0.01]);
+        hull() {
+            translate([min(xa, sx * (mcp[0] / 2 - hook_lip)), y0, zt]) cube([abs(xa - sx * (mcp[0] / 2 - hook_lip)) + 0.01, hook_h, 0.01]);
+            translate([min(xa, xb), y0, zt + 0.8]) cube([abs(xb - xa), hook_h, 0.01]);
+        }
+    }
+}
+
+// --- ULN2003: board in the XZ plane near the back wall, chip side toward -Y -----------
+// Mounted from its solder side, like v1: the corner pads touch only the hole areas,
+// because the IN1-4 and power headers run along the side edges of the chip side.
+module uln_mount() {
+    yf = uln_y - pcb_t / 2;                // front (chip) face
+    yb = uln_y + pcb_t / 2;                // back (solder) face
+    y_bar = yb + pad_t;                    // bar starts behind the pads
+    for (sx = [-1, 1]) {
+        x = sx * (uln[0] / 2 - uln_hole_in);
+        translate([x - pw / 2, y_bar - 0.01, st - 0.01]) cube([pw, bar_t + 0.01, uln_z0 + uln[1] - st]);
+        for (hz = [uln_z0 + uln_hole_in, uln_z0 + uln[1] - uln_hole_in]) {
+            z0 = max(hz - 2.5, uln_z0); z1 = min(hz + 2.5, uln_z0 + uln[1]);
+            translate([x - pw / 2, yb, z0]) cube([pw, pad_t + 0.01, z1 - z0]);
+            translate([x, yb + 0.01, hz]) rotate([90, 0, 0]) cylinder(d1 = uln_hole_d - 0.3, d2 = uln_hole_d - 0.7, h = peg_len + 0.01);
+            // hook: root on the back of the bar, arm past the board edge, lip over the chip face
+            xa = sx * (uln[0] / 2 + hook_gap);
+            xb = xa + sx * hook_t;
+            yl = yf - hook_play;
+            hz0 = max(hz - hook_h / 2, uln_z0); hz1 = min(hz + hook_h / 2, uln_z0 + uln[1]);
+            translate([min(x + sx * pw / 2, xb), y_bar + bar_t - 1.0, hz0]) cube([abs(xb - (x + sx * pw / 2)), 1.0, hz1 - hz0]);
+            translate([min(xa, xb), yl - 1.0, hz0]) cube([hook_t, y_bar + bar_t - (yl - 1.0), hz1 - hz0]);
+            hull() {
+                translate([min(xa, sx * (uln[0] / 2 - hook_lip)), yl - 0.01, hz0]) cube([abs(xa - sx * (uln[0] / 2 - hook_lip)) + 0.01, 0.01, hz1 - hz0]);
+                translate([min(xa, xb), yl - 1.0, hz0]) cube([hook_t, 0.01, hz1 - hz0]);
+            }
+        }
+    }
+}
+
+module columns() {
+    for (sx = [-1, 1], sy = [-1, 1]) translate([sx * col_xy[0], sy * col_xy[1], 0]) {
+        translate([-col_w / 2, -col_w / 2, st - 0.01]) cube([col_w, col_w, rail_z - st + 0.01]);
+        translate([0, 0, rail_z - 0.01]) cylinder(d = 2.0, h = 1.6);
+    }
+}
+
+module electronics_sled_v2() {
+    translate([0, 0, box_floor]) linear_extrude(sled_t) floor2d();
+    cradle();
+    mcp_mount();
+    uln_mount();
+    columns();
+}
+
+// --- yoke ----------------------------------------------------------------------
+module carrier(sx) mirror([sx < 0 ? 1 : 0, 0, 0]) difference() {
+    union() {
+        translate([arm_x[0], -car_y, car_z[0]]) cube([arm_x[1] - arm_x[0], 2 * car_y, car_z[1] - car_z[0]]);
+        translate([pad_x[0] - 0.01, -pogo_pocket_l / 2 + 0.2, dock_center_z - pogo_flange_w / 2 + 0.2])
+            cube([pad_x[1] - pad_x[0] + 0.01, pogo_pocket_l - 0.4, pogo_flange_w - 0.4]);
+    }
+    translate([arm_x[0] - 1, -tail_win[0], dock_center_z - tail_win[1]]) cube([5, 2 * tail_win[0], 2 * tail_win[1]]);
+}
+
+module pogo_yoke_v2() {
+    difference() {
+        union() {
+            for (sy = [-1, 1]) translate([-arm_x[1], sy > 0 ? rail_y[0] : -rail_y[1], rail_z]) cube([2 * arm_x[1], rail_y[1] - rail_y[0], rail_t]);
+            for (sx = [-1, 1], sy = [-1, 1]) translate([sx * col_xy[0], sy * col_xy[1], rail_z]) cylinder(d = 5.0, h = rail_t);   // boss round each column hole
+        }
+        for (sx = [-1, 1], sy = [-1, 1]) translate([sx * col_xy[0], sy * col_xy[1], rail_z - 1]) cylinder(d = 2.3, h = rail_t + 2);
+    }
+    for (sx = [-1, 1]) {
+        for (sy = [-1, 1]) mirror([sx < 0 ? 1 : 0, 0, 0])
+            translate([arm_x[0], sy > 0 ? rail_y[0] : -rail_y[1], car_z[1] - 0.01]) cube([arm_x[1] - arm_x[0], rail_y[1] - rail_y[0], rail_z - car_z[1] + 0.02]);
+        carrier(sx);
+        // tab that holds the motor ear down
+        translate([sx * (motor_ear_span / 2) - 1.75, -rail_y[0] - 0.1, ear_top + 0.1]) cube([3.5, 2.6, rail_z - ear_top - 0.1 + 0.01]);
+    }
+}
+
+module print_sled_v2() translate([0, 0, -box_floor]) electronics_sled_v2();
+module print_yoke_v2() translate([0, 0, rail_z + rail_t]) rotate([180, 0, 0]) pogo_yoke_v2();
+
+// --- what goes on it, for checks and renders --------------------------------
+module motor_v2() rotate([0, 0, 90]) motor_env();
+module uln_v2()   translate([0, uln_y + drv_x, uln_z0 - seat_z]) rotate([0, 0, -90]) driver_env();
+// mcp_env stands in the XZ plane facing -Y; lay it flat, parts up, under the can
+module mcp_v2() translate([0, can_c[1] - mcp[1] / 2 - seat_z, mcp_z0 + mcp_y + pcb_t / 2])
+                    rotate([-90, 0, 0]) mcp_env();
+// the 5-pin connector: ear plate, boss, pin tails
+module pogo_seated(sx) mirror([sx < 0 ? 1 : 0, 0, 0]) translate([0, 0, dock_center_z]) {
+    translate([pad_x[1], -pogo_flange_l / 2, -pogo_flange_w / 2]) cube([pogo_flange_t, pogo_flange_l, pogo_flange_w]);
+    translate([pad_x[1] + pogo_flange_t, -pogo_boss_l / 2, -pogo_boss_w / 2]) cube([pogo_boss_t, pogo_boss_l, pogo_boss_w]);
+    translate([pad_x[1] - 4, -5.5, -0.5]) cube([4, 11, 1]);
+}
+
+assert(rail_z + rail_t < hall_keep_z, "yoke rail reaches the Hall retainer");
+assert(uln_z0 + uln[1] < hall_keep_z, "ULN2003 reaches the Hall retainer");
+assert(mcp_z0 + pcb_t + 5.54 < mot_seat, "MCP parts touch the motor can");
+
+part = "sled";   // -D part="yoke" for the other print
+if (is_undef(no_print)) { if (part == "sled") print_sled_v2(); else print_yoke_v2(); }
