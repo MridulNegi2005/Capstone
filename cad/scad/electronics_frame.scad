@@ -38,9 +38,9 @@ screw_clear  = 2.8;
 boss_d       = 7.4;
 
 // --- boards ------------------------------------------------------------------
-// MEASURE: corner-hole centres from the board edges. Typical values until measured.
-drv_hole_in = [2.75, 2.75];                // [from the 32 mm side edge, from the 35 mm top/bottom edge]
-mcp_hole_in = [2.75, 2.75];                // [from the 20 mm side edge, from the 31 mm top/bottom edge]
+// Corner-hole centres from the board edges, measured 2026-11-23.
+drv_hole_in = [2.2, 2.2];                  // MEASURED: hole centre from the side edge, from the top/bottom edge (hole 2.2)
+mcp_hole_in = [1.65, 1.65];                // MEASURED: 0.65 edge gap + 1.0 radius (hole 2.0)
 pilot_d     = 1.6;                         // M2 self-tapping
 pad         = 5.0;                         // square pad around each hole
 pad_t       = 2.0;                         // stands the board off its solder joints
@@ -67,10 +67,10 @@ module deck2d() {
             translate([-11.5, -21.5]) square([8.0, 43.0]);                             // over both ears
             for (s = [-1, 1]) {
                 y = s * (drv_l / 2 - drv_hole_in[0]);
-                translate([-7.5, y - 2.5]) square([drv_back_x - pad_t + 7.5, 5.0]);      // to the driver hangers
+                translate([-7.5, y - 2.3]) square([drv_back_x - pad_t - 0.5 + 7.5, 4.6]);   // to the driver hangers, ends inside the bar
             }
-            translate([-(mcp_l / 2 - mcp_hole_in[0]) - pad / 2, mcp_back_y + pad_t])
-                square([mcp_l - 2 * mcp_hole_in[0] + pad, 3.0]);                       // to the expander hangers
+            translate([-(mcp_l / 2 - mcp_hole_in[0]) - pad / 2 + 0.3, mcp_back_y + pad_t + 0.3])
+                square([mcp_l - 2 * mcp_hole_in[0] + pad - 0.6, 3.0]);                       // to the expander hangers
         }
         circle(r = hub_clear_r);
     }
@@ -83,9 +83,9 @@ module drv_hanger(s) {
     x1 = drv_back_x - pad_t;
     difference() {
         union() {
-            translate([x1 - bar_t, y - pad / 2, drv_z0]) cube([bar_t, pad, deck_z1 - drv_z0]);
+            translate([x1 - bar_t, y - pad / 2, drv_z0]) cube([bar_t, pad, deck_z1 - 0.3 - drv_z0]);
             for (h = drv_holes()) if (sign(h[0]) == s)
-                translate([x1 - 0.01, y - pad / 2, h[1] - pad / 2]) cube([pad_t + 0.01, pad, pad]);
+                translate([x1 - 0.01, y - pad / 2, max(h[1] - pad / 2, drv_z0)]) cube([pad_t + 0.01, pad, min(h[1] + pad / 2, drv_z0 + drv_h) - max(h[1] - pad / 2, drv_z0)]);
         }
         for (h = drv_holes()) if (sign(h[0]) == s)
             translate([x1 - bar_t - 1, h[0], h[1]]) rotate([0, 90, 0]) cylinder(d = pilot_d, h = bar_t + pad_t + 2);
@@ -98,9 +98,9 @@ module mcp_hanger(s) {
     y1 = mcp_back_y + pad_t;
     difference() {
         union() {
-            translate([x - pad / 2, y1, mcp_z0]) cube([pad, bar_t, deck_z1 - mcp_z0]);
+            translate([x - pad / 2, y1, mcp_z0]) cube([pad, bar_t, deck_z1 - 0.3 - mcp_z0]);
             for (h = mcp_holes()) if (sign(h[0]) == s)
-                translate([x - pad / 2, mcp_back_y, h[1] - pad / 2]) cube([pad, pad_t + 0.01, pad]);
+                translate([x - pad / 2, mcp_back_y, max(h[1] - pad / 2, mcp_z0)]) cube([pad, pad_t + 0.01, min(h[1] + pad / 2, mcp_z1) - max(h[1] - pad / 2, mcp_z0)]);
         }
         for (h = mcp_holes()) if (sign(h[0]) == s)
             translate([h[0], mcp_back_y - 1, h[1]]) rotate([-90, 0, 0]) cylinder(d = pilot_d, h = bar_t + pad_t + 2);
@@ -121,7 +121,6 @@ module electronics_frame() {
     difference() {
         union() {
             translate([0, 0, deck_z0]) linear_extrude(deck_t) deck2d();
-            for (p = ear_xy) translate([p[0], p[1], deck_z0]) cylinder(d = boss_d, h = roof_z - deck_z0);
             for (s = [-1, 1]) { drv_hanger(s); mcp_hanger(s); }
         }
         for (p = ear_xy) translate([p[0], p[1], 0]) {
@@ -131,7 +130,7 @@ module electronics_frame() {
         translate([0, 0, deck_z0 - 1]) cylinder(r = hub_clear_r, h = 20);
         hall_retainer_keepout();
         // the motor's ear plate (7 mm wide, 1 mm thick, under the deck) passes the expander hanger
-        hull() for (p = ear_xy) translate([p[0], p[1], ear_top_z - 1.3]) cylinder(d = 7.8, h = deck_z0 - ear_top_z + 1.3);
+        hull() for (p = ear_xy) translate([p[0], p[1], ear_top_z - 1.3]) cylinder(d = 7.8, h = deck_z0 - ear_top_z + 1.3 - 0.05);   // stops short of the deck face: coplanar cuts leave slivers
     }
 }
 

@@ -159,6 +159,16 @@
     "volume_cm3": 12.86,
     "sha256": "deaf5c3e3f5c4601b7f36f3ae92ff30231bb45b1be7c8a919e06d720300e9652"
   },
+  "petg/electronics_frame.stl": {
+    "quantity": 1,
+    "size_mm": [
+      32.7,
+      43.96,
+      32.0
+    ],
+    "volume_cm3": 4.49,
+    "sha256": "d6fe3106141af3955258d14bb52dbe114f28c4aa31cd5070484a07bfb6c8f3b6"
+  },
   "petg/finger_sheet_080_normal.stl": {
     "quantity": 2,
     "size_mm": [

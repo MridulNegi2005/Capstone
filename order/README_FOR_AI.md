@@ -59,6 +59,7 @@ This is the cheapest setting, and the finger sheets need it (see the rules below
 | `brain_pod_shell.stl` | 1 | 68 x 68 x 54 | 4 | 20% | Brain pod body. Holds the ESP32 and the three buttons. |
 | `brain_pod_lid.stl` | 1 | 68 x 68 x 4 | 3 | 20% | Brain pod lid. |
 | `brain_pod_switch_bar.stl` | 1 | 42 x 50.7 x 5.2 | 3 | 20% | Holds the three button switches. Print it on its back face. |
+| `electronics_frame.stl` | 1 | 30.5 x 44 x 32 | 3 | 20% | Holds the driver and the expander on the motor ears. Print it deck face down. |
 
 Use 4 top and 4 bottom layers on all parts unless the table says different. Use the default pattern for infill.
 

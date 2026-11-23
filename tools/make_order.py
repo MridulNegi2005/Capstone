@@ -19,6 +19,7 @@ PETG = [("box.stl", S / "outer_box.stl", 1),
         ("top_plate.stl", S / "top_plate.stl", 1),
         ("hall_retainer.stl", S / "hall_retainer.stl", 2),
         ("comb.stl", S / "linkage_comb.stl", 1),   # 2026-11-18: PETG, holds the arms upright during assembly
+        ("electronics_frame.stl", S / "electronics_frame.stl", 1),   # 2026-11-23: driver + expander hang from the motor ears
         ("finger_sheet_080_normal.stl", S / "finger_sheet_t080.stl", 2),
         ("finger_sheet_100_stiff.stl", S / "finger_sheet_t100.stl", 2),
         ("brain_pod_shell.stl", S / "esp32_pod_shell.stl", 1),
