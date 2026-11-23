@@ -162,12 +162,12 @@
   "petg/electronics_frame.stl": {
     "quantity": 1,
     "size_mm": [
-      32.7,
-      43.96,
+      33.8,
+      46.71,
       32.0
     ],
-    "volume_cm3": 4.49,
-    "sha256": "d6fe3106141af3955258d14bb52dbe114f28c4aa31cd5070484a07bfb6c8f3b6"
+    "volume_cm3": 4.03,
+    "sha256": "cf14306a1e396f09b7cece5be04b4fb60936846532ca76e9f9070cbbe2853d32"
   },
   "petg/finger_sheet_080_normal.stl": {
     "quantity": 2,
