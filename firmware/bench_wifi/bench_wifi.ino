@@ -18,6 +18,13 @@
 #include "secrets.h"
 
 const int SDA_PIN = 21, SCL_PIN = 22;
+// Nav buttons: one leg to the GPIO, the diagonal leg to GND. Pressed reads LOW.
+const int BTN_PIN[3] = {32, 33, 25};
+const char *BTN_NAME[3] = {"Prev", "Select", "Next"};
+bool btnDown[3];
+unsigned long btnSince[3];
+unsigned long btnCount[3];
+bool seekHome = false;
 const uint8_t IODIRA = 0x00, IODIRB = 0x01, GPPUB = 0x0D, GPIOB = 0x13, OLATA = 0x14;
 const uint8_t HALF[8] = {0b0001, 0b0011, 0b0010, 0b0110, 0b0100, 0b1100, 0b1000, 0b1001};
 
@@ -107,9 +114,30 @@ void startMove(int d, long steps) {
   logf("motor: %ld half-steps %s at %lu us/step", steps, d > 0 ? "forward" : "back", stepUs);
 }
 void stopMotor(const char *why) {
+  seekHome = false;
   if (dir != 0) logf("motor: %s after %ld steps (position %ld)", why, stepsDone, position);
   dir = 0; stepsLeft = 0;
   if (mcp) wr(OLATA, 0x00);
+}
+
+// Turns forward until the Hall output goes from "no magnet" to "magnet", at most 1.25 turns.
+void findHome() {
+  startMove(1, 5120);
+  if (dir) { seekHome = true; logf("home: looking for the magnet"); }
+}
+
+void pollButtons() {
+  for (int i = 0; i < 3; i++) {
+    bool d = digitalRead(BTN_PIN[i]) == LOW;
+    if (d == btnDown[i]) { btnSince[i] = millis(); continue; }
+    if (millis() - btnSince[i] < 30) continue;   // debounce
+    btnDown[i] = d; btnSince[i] = millis();
+    if (!d) continue;
+    btnCount[i]++;
+    logf("button: %s pressed (%lu)", BTN_NAME[i], btnCount[i]);
+    if (i == 1) { if (dir) stopMotor("stopped by Select"); else findHome(); }
+    else startMove(i == 2 ? 1 : -1, 512);
+  }
 }
 
 const char PAGE[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset="utf-8">
@@ -126,13 +154,16 @@ main{max-width:760px;margin:auto;display:grid;gap:12px}h1{font-size:20px;margin:
 #hall.on{background:var(--ok);color:#fff;border-color:var(--ok)}
 button{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button.p{background:var(--acc);color:#fff;border-color:var(--acc)}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.bad{color:var(--bad)}progress{width:100%;height:10px}
+.bad{color:var(--bad)}.btn{padding:14px;border-radius:10px;border:2px solid var(--line);text-align:center;font-weight:700}.btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}.btn small{display:block;font-weight:400;color:inherit;opacity:.75}progress{width:100%;height:10px}
 pre{margin:0;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;max-height:260px;overflow:auto}
 input{font:inherit;width:90px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 </style></head><body><main>
 <div class="row" style="justify-content:space-between"><h1>Braillix bench test</h1><span id="conn" class="k">connecting...</span></div>
 <div class="card"><div id="hall">-</div><div class="k" style="margin-top:8px">Hall changes: <b id="hc">0</b></div></div>
+<div class="card"><div class="k" style="margin-bottom:8px">Pod buttons (Prev: 1/8 turn back &middot; Select: find the magnet, or stop &middot; Next: 1/8 turn forward)</div>
+<div class="grid"><div class="btn" id="b0">Prev</div><div class="btn" id="b1">Select</div><div class="btn" id="b2">Next</div></div></div>
 <div class="card"><div class="row">
+<button class="p" onclick="go('/home')">Find magnet</button>
 <button class="p" onclick="go('/move?dir=1&steps=4096')">One turn forward</button>
 <button class="p" onclick="go('/move?dir=-1&steps=4096')">One turn back</button>
 <button onclick="go('/move?dir=1&steps=512')">1/8 turn</button>
@@ -161,7 +192,8 @@ $('rr').textContent=s.reset;$('rr').className='v'+(s.reset=='BROWNOUT'?' bad':''
 $('up').textContent=Math.floor(s.uptime/1000)+' s';$('wf').textContent=s.ap?'own AP':(s.rssi+' dBm');
 $('hp').textContent=Math.round(s.heap/1024)+' KB';$('pos').textContent=s.position;
 const tot=s.stepsDone+s.stepsLeft;$('pg').max=tot||1;$('pg').value=s.stepsDone;
-$('ms').textContent=s.moving?('moving '+(s.dir>0?'forward':'back')):'idle';
+for(let i=0;i<3;i++){const b=$('b'+i);b.className='btn'+(s.btn[i]?' on':'');b.innerHTML=['Prev','Select','Next'][i]+'<small>'+(s.btn[i]?'PRESSED':'up')+' &middot; '+s.presses[i]+' presses</small>'}
+$('ms').textContent=s.seek?'finding the magnet':s.moving?('moving '+(s.dir>0?'forward':'back')):'idle';
 if(document.activeElement!==$('us'))$('us').value=s.stepUs;$('log').textContent=s.log.join('\n');
 }catch(e){if(++miss>3){$('conn').textContent='OFFLINE (power lost or reset?)';$('conn').className='k bad'}}}
 setInterval(tick,300);tick();
@@ -176,7 +208,11 @@ void handleStatus() {
   j += ",\"position\":" + String(position) + ",\"stepUs\":" + String(stepUs);
   j += ",\"reset\":\"" + String(resetText) + "\",\"uptime\":" + String(millis());
   j += ",\"ap\":" + String(apMode ? "true" : "false") + ",\"rssi\":" + String(WiFi.RSSI());
-  j += ",\"heap\":" + String(ESP.getFreeHeap()) + ",\"log\":[";
+  j += ",\"seek\":" + String(seekHome ? "true" : "false") + ",\"btn\":[";
+  for (int i = 0; i < 3; i++) j += String(i ? "," : "") + (btnDown[i] ? "1" : "0");
+  j += "],\"presses\":[";
+  for (int i = 0; i < 3; i++) j += String(i ? "," : "") + String(btnCount[i]);
+  j += "],\"heap\":" + String(ESP.getFreeHeap()) + ",\"log\":[";
   for (int i = 0; i < logCount; i++) {
     int k = (logHead - logCount + i + 24) % 24;
     if (i) j += ",";
@@ -195,6 +231,7 @@ void setupWeb() {
     startMove(d, n);
     server.send(200, "text/plain", "ok");
   });
+  server.on("/home", [] { findHome(); server.send(200, "text/plain", "ok"); });
   server.on("/stop", [] { stopMotor("stopped"); server.send(200, "text/plain", "ok"); });
   server.on("/scan", [] { scan(); server.send(200, "text/plain", "ok"); });
   server.on("/speed", [] {
@@ -242,6 +279,7 @@ void setup() {
   logf("Braillix WiFi bench test, last reset: %s", resetText);
   Wire.begin(SDA_PIN, SCL_PIN, 100000);
   Wire.setTimeOut(20);
+  for (int i = 0; i < 3; i++) pinMode(BTN_PIN[i], INPUT_PULLUP);
   scan();
   setupWifi();
   setupWeb();
@@ -250,13 +288,14 @@ void setup() {
 void loop() {
   ArduinoOTA.handle();
   server.handleClient();
+  pollButtons();
 
   if (dir != 0 && micros() - lastStep >= rampUs()) {
     lastStep = micros();
     phase = (phase + dir + 8) % 8;
     if (!wr(OLATA, HALF[phase]) && !(recover() && wr(OLATA, HALF[phase]))) { stopMotor("I2C write FAILED"); return; }
     position += dir; stepsDone++;
-    if (--stepsLeft <= 0) stopMotor("done");
+    if (--stepsLeft <= 0) stopMotor(seekHome ? "home NOT found in 1.25 turns" : "done");
   }
 
   if (mcp && millis() - lastHallPoll >= 10) {
@@ -268,9 +307,11 @@ void loop() {
       badReads = 0;
       int h = b & 1;
       if (h != hall) {
+        bool edge = hall == 1 && h == 0;
         if (hall != -1) hallChanges++;
         hall = h;
         logf("hall: %s (position %ld)", h ? "no magnet" : "MAGNET DETECTED", position);
+        if (seekHome && edge) { stopMotor("home found"); position = 0; logf("home: position set to 0"); }
       }
     }
   }
