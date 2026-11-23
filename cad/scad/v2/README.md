@@ -51,4 +51,4 @@ Version 2 puts all parts below the base plate on one removable sled. You build a
 
 - The motor ear hole size is assumed (4.2 mm). Check it before you print the v1 frame.
 - The JST socket position on the MCP23017 board is not known. The plug leaves the board edge under the motor.
-- The motor ring rests on four legs. The slicer bridges the ring between the legs.
+- The motor cup has open sides (+X and -X) for the MCP board. Only the front and back walls hold the ring.

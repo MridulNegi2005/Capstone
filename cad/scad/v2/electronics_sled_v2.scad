@@ -3,7 +3,7 @@
 //
 // SLED (prints floor down):
 //   * a floor that fills the box, notched round the four corner posts;
-//   * the motor cradle: four legs and a ring. The motor turns 90 degrees from v1, so
+//   * the motor cradle: a cup with solid front and back walls. The motor turns 90 degrees from v1, so
 //     its wire block points at the front (-Y) wall. The shaft stays on the box axis,
 //     so the cam, comb, base plate and top plate do not change;
 //   * the MCP23017 lies flat UNDER the motor, between the legs, parts up;
@@ -36,8 +36,8 @@ gap        = 0.4;                          // sled to walls
 can_c  = [0, -motor_shaft_off];            // can centre: the shaft stays at the origin
 ring_r = [motor_can_dia / 2 + 0.7, motor_can_dia / 2 + 2.5];
 ring_h = 4.0;
-leg_d  = 4.0;
-leg_off = [6, 13];                         // from the can centre; clears the MCP board
+ledge_r = motor_can_dia / 2 - 1.5;         // the can bottom rests on this ledge
+win_y   = 10.75;                           // side window half width: MCP board is 20 wide
 
 // --- boards ------------------------------------------------------------------
 pcb_t = pcb;
@@ -82,16 +82,16 @@ module floor2d() difference() {
 }
 
 // --- motor cradle ------------------------------------------------------------
-module cradle() {
-    translate([can_c[0], can_c[1], 0]) {
-        for (sx = [-1, 1], sy = [-1, 1])
-            translate([sx * leg_off[0], sy * leg_off[1], st - 0.01]) cylinder(d = leg_d, h = mot_seat - st + 0.02);
-        difference() {
-            translate([0, 0, mot_seat]) cylinder(r = ring_r[1], h = ring_h, $fn = 96);
-            translate([0, 0, mot_seat - 1]) cylinder(r = ring_r[0], h = ring_h + 2, $fn = 96);
-            translate([-9, -ring_r[1] - 1, mot_seat - 1]) cube([18, 6, ring_h + 2]);   // wire block
-        }
-    }
+// A cup with two solid walls, front and back, from the sled floor to the ring top.
+// The ring holds the can sides. Below the can a 1.5 mm ledge carries the can bottom.
+// Full-height side windows (+X and -X) let the MCP board drop in from above and
+// let its wires out. Above the ledge, the front wall has a gap for the wire block.
+module cradle() translate([can_c[0], can_c[1], 0]) difference() {
+    translate([0, 0, st - 0.01]) cylinder(r = ring_r[1], h = mot_seat + ring_h - st + 0.01, $fn = 96);
+    translate([0, 0, mot_seat]) cylinder(r = ring_r[0], h = ring_h + 1, $fn = 96);
+    translate([0, 0, st - 1]) cylinder(r = ledge_r, h = mot_seat - st + 1.01, $fn = 96);
+    translate([-ring_r[1] - 1, -win_y, st - 1]) cube([2 * ring_r[1] + 2, 2 * win_y, 30]);
+    translate([-9, -ring_r[1] - 1, mot_seat]) cube([18, ring_r[1] + 1 - win_y + 0.01, ring_h + 1]);   // wire block
 }
 
 // --- MCP: flat under the motor, parts up --------------------------------------
