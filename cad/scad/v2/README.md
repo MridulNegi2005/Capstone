@@ -6,8 +6,8 @@ Version 2 puts all parts below the base plate on one removable sled. You build a
 
 - The motor turns 90 degrees. Its wire block points at the front (-Y) wall. The pogo walls (+X and -X) are clear.
 - The shaft stays on the box axis. The cam, comb, base plate, top plate and Hall holder do not change.
-- The motor seat moves from the box floor to the sled.
-- The MCP23017 board lies flat under the motor, parts up.
+- The motor seat moves from the box floor to the sled. The seat is 1.4 mm lower than in v1, because the raised ring on the owned motor is 3.25 mm tall (measured), not 2.0 mm.
+- The MCP23017 board lies flat under the motor, parts up. Its solder side hangs into a window in the sled floor.
 - The ULN2003 board stands near the back (+Y) wall, chip side toward the motor.
 - The pogo connectors sit on the yoke, not in the box wall. Spring arms push them into the wall windows.
 - The design is mirror-symmetric about the YZ plane.
@@ -23,14 +23,14 @@ Version 2 puts all parts below the base plate on one removable sled. You build a
 | File | Print | Time | Filament |
 |---|---|---|---|
 | `outer_box_v2.scad` | `printing/gcode/v2_1_box.gcode` | 5 h 55 min | 80 g |
-| `electronics_sled_v2.scad` | `printing/gcode/v2_2_sled.gcode` | 1 h 10 min | 10 g |
+| `electronics_sled_v2.scad` | `printing/gcode/v2_2_sled.gcode` | 1 h 9 min | 10 g |
 | `pogo_yoke_v2.scad` | `printing/gcode/v2_3_pogo_yoke.gcode` | 20 min | 1.3 g |
 
 ## Assembly
 
 1. Push the MCP23017 board onto the four pegs under the ring, parts up. The side hooks click over its edges.
 2. Push the ULN2003 board onto the four pegs on the back towers, chip side toward the ring. The side hooks click over its chip face.
-3. Put the motor into the ring. The wire block goes into the gap at the front.
+3. Put one sheet of printer paper (0.1 mm) on the ledge. Put the motor into the ring on the paper. The wire block goes into the gap at the front.
 4. Glue each pogo connector to its yoke carrier. The ear plate goes on the raised pad. The pin tails go through the window.
 5. Put the yoke onto the four columns. The front tabs press on the motor ears.
 6. Solder all wires on the table.

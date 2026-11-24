@@ -11,12 +11,13 @@
 // =========================================================
 
 motor_can_dia    = 28.1;   // MEASURED  body diameter
-motor_can_h      = 19.0;   // MEASURED  body height (M2)
+motor_can_h      = 19.15;  // MEASURED 2026-11-25: can bottom to ear plate top 19.1-19.2 (was 19.0)
 motor_shaft_off  = 7.5;    // MEASURED  shaft offset from the can's centre (M3)
 motor_ear_span   = 34.7;   // MEASURED  centre-to-centre of the two mounting ears
 motor_shaft_len  = 9.5;    // MEASURED  mounting face to shaft tip (M6)
 motor_boss_dia   = 9.0;    // MEASURED  raised ring around the shaft
-motor_boss_h     = 2.0;    // MEASURED  its height above the mounting face
+motor_boss_h     = 3.25;   // MEASURED 2026-11-25: can bottom to ring top 22.4, so 3.25 above the ear plate.
+                           // The old 2.0 put the cam 1.3 mm above the base plate in the v1 box.
 
 // --- THE SHAFT IS NOT CUT. THE STACK GOES UP INSTEAD. 2026-09-01 ---
 //

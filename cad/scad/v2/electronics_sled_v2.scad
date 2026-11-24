@@ -26,8 +26,11 @@ include <../dock_interface.scad>
 box_floor  = 4.0;
 sled_t     = 1.6;
 st         = box_floor + sled_t;           // 5.6, sled top
-mot_seat   = 15.4;                         // can bottom, as v1
-ear_top    = mot_seat + 0.1 + motor_can_h; // 34.5
+cam_hub_z  = 36.5;                         // cam hub bottom = ring top, same stack as v1
+// Can bottom. On the 0.2 mm layer grid; a sheet of paper (0.1 mm) under the can puts
+// the ring top at cam_hub_z. 1.4 mm lower than v1 because the owned motor's ring is 3.25 tall.
+mot_seat   = floor((cam_hub_z - motor_boss_h - motor_can_h - 0.1 - box_floor) / 0.2 + 0.001) * 0.2 + box_floor;   // 14.0
+ear_top    = mot_seat + 0.1 + motor_can_h; // 33.25
 base_under = 41.0;
 hall_keep_z = 39.2;                        // Hall retainer hangs below the base plate from here
 inner      = 60;
@@ -49,9 +52,9 @@ uln_z0 = st + 1.0;                         // 6.6
 mcp = [31, 20];
 mcp_hole_in = 1.65;                        // MEASURED
 mcp_hole_d  = 2.0;
-mcp_z0 = st + 2.0;                         // 7.6: pads stand it off its solder joints
-
+mcp_z0 = mot_seat - 0.66 - 5.54 - pcb;     // 6.2: parts top 0.66 under the can
 pad_t = 2.0; bar_t = 2.4; pw = 3.4;
+mcp_win = [mcp[0] / 2 - 1.9, mcp[1] / 2 + 0.1];   // floor window half sizes: the MCP solder side (2.0 deep) hangs into it
 peg_len = 1.2;
 hook_t = 1.0; hook_gap = 0.4; hook_lip = 0.5; hook_h = 3.0; hook_play = 0.15;
 
@@ -151,8 +154,18 @@ module columns() {
 }
 
 module electronics_sled_v2() {
-    translate([0, 0, box_floor]) linear_extrude(sled_t) floor2d();
-    cradle();
+    difference() {
+        union() {
+            translate([0, 0, box_floor]) linear_extrude(sled_t) floor2d();
+            cradle();
+        }
+        // window for the MCP solder side; the four pads stay as islands joined to the floor outboard
+        difference() {
+            translate([can_c[0] - mcp_win[0], can_c[1] - mcp_win[1], box_floor - 1]) cube([2 * mcp_win[0], 2 * mcp_win[1], sled_t + 1.01]);
+            for (h = holes(mcp, mcp_hole_in)) translate([h[0] + can_c[0] - (pw + 0.6) / 2 + (h[0] > 0 ? 0 : -3), h[1] + can_c[1] - (pw + 0.6) / 2, box_floor - 2])
+                cube([pw + 0.6 + 3, pw + 0.6, sled_t + 3]);
+        }
+    }
     mcp_mount();
     uln_mount();
     columns();
@@ -189,7 +202,7 @@ module print_sled_v2() translate([0, 0, -box_floor]) electronics_sled_v2();
 module print_yoke_v2() translate([0, 0, rail_z + rail_t]) rotate([180, 0, 0]) pogo_yoke_v2();
 
 // --- what goes on it, for checks and renders --------------------------------
-module motor_v2() rotate([0, 0, 90]) motor_env();
+module motor_v2() rotate([0, 0, 90]) motor_env(mot_seat + 0.1, motor_can_h, motor_boss_h);
 module uln_v2()   translate([0, uln_y + drv_x, uln_z0 - seat_z]) rotate([0, 0, -90]) driver_env();
 // mcp_env stands in the XZ plane facing -Y; lay it flat, parts up, under the can
 module mcp_v2() translate([0, can_c[1] - mcp[1] / 2 - seat_z, mcp_z0 + mcp_y + pcb_t / 2])
@@ -204,6 +217,8 @@ module pogo_seated(sx) mirror([sx < 0 ? 1 : 0, 0, 0]) translate([0, 0, dock_cent
 assert(rail_z + rail_t < hall_keep_z, "yoke rail reaches the Hall retainer");
 assert(uln_z0 + uln[1] < hall_keep_z, "ULN2003 reaches the Hall retainer");
 assert(mcp_z0 + pcb_t + 5.54 < mot_seat, "MCP parts touch the motor can");
+assert(mcp_z0 - st > 0.4, "MCP pads too thin");
+assert(abs(mot_seat + 0.1 + motor_can_h + motor_boss_h - cam_hub_z) < 0.11, "motor ring top is not at the cam hub");
 
 part = "sled";   // -D part="yoke" for the other print
 if (is_undef(no_print)) { if (part == "sled") print_sled_v2(); else print_yoke_v2(); }
