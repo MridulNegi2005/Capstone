@@ -360,7 +360,9 @@ finger_slot    = 1.0;    // cut around each tongue: 2 x 0.5 first-layer lines, s
 finger_preload = 0.3;    // ridge pushes the beam this far below its free height
 finger_relief_grow = 1.0;   // top-plate pocket reaches this far past each tongue on all sides (was 0.5: tongues rubbed)
 finger_relief  = 1.6;    // top-plate pocket over each tongue. Tongue end rises 0.90 with the dot up.
-finger_tip_in  = 1.5;    // ridge centre, measured from the foot toward the dot
+finger_tip_in  = 0.4;    // ridge contact line, measured from the foot toward the dot. The beam ENDS above the foot
+                         // centre, so 0.4 is as far out as the ridge can press on flat beam (0.25 end fillet).
+                         // It was 1.5, which tipped the dot end down. Further out needs arms with a tail.
 // [arm, tongue direction (deg, sheet plane)] from a clash search: every tongue at
 // full length, at least 6.3 mm of sheet between any two slots.
 finger_dirs    = [40, 120, 35, 45, 25, 30];

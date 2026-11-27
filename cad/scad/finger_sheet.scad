@@ -70,4 +70,4 @@ assert(norm(mark_xy - [-standoff_x, standoff_y]) > 1.6 + mark_d / 2 + 0.8,
 assert(beam_top_z - finger_preload + ridge_r * 2 < plate_under_z - finger_t,
        "ridge is shorter than its own rounded tip");
 
-print_finger_sheet();
+if (is_undef(no_print)) print_finger_sheet();
