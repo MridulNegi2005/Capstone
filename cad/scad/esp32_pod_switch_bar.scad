@@ -1,52 +1,34 @@
 // =========================================================
-// COMPONENT: ESP32 BRAIN POD — Switch Bar (v2, switches go in from behind)
+// COMPONENT: ESP32 BRAIN POD — Switch Bar (v3, switches drop in from the top)
 // PRINTABLE PART 3 of 3. PETG, print lying on its front face, no supports.
 //
 // v1 carried the switches as it slid down the rails, so each plunger had to pass its
-// button flange with 0.15 mm to spare. It jammed. Now the bar goes in empty:
+// button flange with 0.15 mm to spare. It jammed.
+// v2 went in empty and the switches pushed in from behind under two printed hooks. A
+// press pushes the switch BACKWARDS, straight into those hooks, and they let go.
+// v3: a solid wall behind every switch takes the press. The switches drop in from above.
 // 1. Push each button through its front-wall hole from inside the pod, flat side down.
 // 2. Slide the empty bar down the two shell rails until it rests on the floor.
-//    Its front face clears the button flanges by 0.85 mm.
 // 3. Solder the wires on the switch legs outside the pod.
-// 4. Push each switch into its pocket from behind, plunger first, until the two hooks
-//    click over its back. The body stops on the front lip; the plunger goes through
-//    the lip hole and rests 0.15 mm behind the button flange.
-// To remove a switch, lift the two hooks with a small screwdriver and pull it back.
-// The lid stops the bar from lifting out of the rails (same as v1).
+// 4. Lower each switch into its slot from above, plunger to the front. The plunger runs
+//    down the slot in the front lip; the four legs run down the two slots in the back wall.
+// 5. Drop a keeper stick into each slot on top of its switch. The lid holds the sticks
+//    down, and the sticks hold the switches down.
+// To remove a switch: lid off, pull the stick, lift the switch out by its wires.
 // =========================================================
 
 include <esp32_pod_params.scad>
 
-lip_t      = 0.8;                  // front skin the switch body stops on
+lip_t      = 0.8;                  // front skin the switch body rests against
 lip_hole   = 4.4;                  // plunger 3.5
 mid_half   = rail_in_x - 0.3;      // the lip part stays inside the rails
-arm_w      = 2.4;                  // hook arm half width
-arm_t      = 0.9;
-arm_gap    = 0.6;                  // room for the arm to bend out
-slit_w     = 0.5;
-catch_h    = 0.35;                 // hook lip over the switch back
 body_back  = bar_y0 + sw_body_d + 0.1;
-leg_half_x = sw_leg_x + 0.65;      // legs at +-3.25 trail behind the body
+leg_slot   = [sw_leg_x - 0.8, sw_leg_x + 0.8];   // legs at +-3.25 (0.7 thick) plus solder
+keep_fit   = 0.15;                 // keeper stick to slot, per side
+keep_proud = 0.2;                  // stick top above the bar top; the lid is 0.3 above the bar
 
 bar_h = bar_top_z - pod_floor;
-
-module hook_cuts(nx, sz) {
-    zi = nav_z + sz * sw_body / 2;                 // pocket wall
-    zo = zi + sz * arm_t;                          // arm outer face
-    y_root = bar_y0 + 0.3;
-    // gap beyond the arm, and the two side slits
-    translate([nx - arm_w - slit_w, y_root, min(zo, zo + sz * arm_gap)]) cube([2 * (arm_w + slit_w), bar_y1 - y_root + 1, arm_gap]);
-    for (sx = [-1, 1]) translate([nx + (sx > 0 ? arm_w : -arm_w - slit_w), y_root, min(zi, zo + sz * arm_gap) - 0.01])
-        cube([slit_w, bar_y1 - y_root + 1, arm_t + arm_gap + 0.02]);
-}
-
-module hook_catch(nx, sz) {
-    zi = nav_z + sz * sw_body / 2;
-    hull() {
-        translate([nx - arm_w, body_back, min(zi + sz * 0.1, zi - sz * catch_h)]) cube([2 * arm_w, 0.01, catch_h + 0.1]);
-        translate([nx - arm_w, bar_y1 - 0.01, min(zi + sz * 0.1, zi - sz * 0.01)]) cube([2 * arm_w, 0.01, 0.11]);
-    }
-}
+sw_top = nav_z + 3;                // top of a 6 x 6 switch body
 
 // assembled position: x/y as in the pod, z from the pod floor
 module switch_bar() {
@@ -56,16 +38,25 @@ module switch_bar() {
             translate([-mid_half, bar_y0 - lip_t, pod_floor]) cube([2 * mid_half, lip_t + 0.01, bar_h]);
         }
         for (nx = nav_x_positions) {
-            translate([nx - sw_body / 2, bar_y0, nav_z - sw_body / 2]) cube([sw_body, bar_y1 - bar_y0 + 1, sw_body]);
-            translate([nx - leg_half_x, body_back - 0.2, nav_z - sw_body / 2]) cube([2 * leg_half_x, bar_y1 - body_back + 1.2, sw_body]);
+            z0 = nav_z - sw_body / 2;
+            // body slot, open to the top, closed at the back
+            translate([nx - sw_body / 2, bar_y0 - 0.01, z0]) cube([sw_body, body_back - bar_y0 + 0.01, bar_h]);
+            // plunger slot through the front lip, open to the top
             translate([nx, bar_y0 + 0.01, nav_z]) rotate([90, 0, 0]) cylinder(d = lip_hole, h = lip_t + 1, $fn = 40);
-            for (sz = [-1, 1]) hook_cuts(nx, sz);
+            translate([nx - lip_hole / 2, bar_y0 - lip_t - 1, nav_z]) cube([lip_hole, lip_t + 1.02, bar_h]);
+            // two leg slots through the back wall, open to the top; the wall between them takes the press
+            for (sx = [-1, 1]) translate([nx + (sx > 0 ? leg_slot[0] : -leg_slot[1]), body_back - 0.2, z0])
+                cube([leg_slot[1] - leg_slot[0], bar_y1 - body_back + 1.2, bar_h]);
         }
-        // window above the switches: less plastic, and a way through for the switch wires
-        translate([-bar_half + 4, bar_y0 - lip_t - 1, nav_z + 7]) cube([2 * bar_half - 8, bar_y1 - bar_y0 + lip_t + 2, bar_top_z - 3 - nav_z - 7]);
+        // no window above the switches any more: with the slots open to the top it would cut
+        // the top strip loose. The wires leave through the leg slots at the back.
     }
-    for (nx = nav_x_positions, sz = [-1, 1]) hook_catch(nx, sz);
 }
+
+// keeper stick: sits on the switch, the lid sits on it
+keep_h = bar_top_z + keep_proud - sw_top - 0.15;
+module keeper(nx) translate([nx - sw_body / 2 + keep_fit, bar_y0 + keep_fit, sw_top + 0.15])
+    cube([sw_body - 2 * keep_fit, body_back - bar_y0 - 2 * keep_fit, keep_h]);
 
 // a 6x6x5 tactile switch seated in the bar, for checks
 module switch_seated(nx) {
@@ -74,9 +65,16 @@ module switch_seated(nx) {
     for (sx = [-1, 1], sz = [-1, 1]) translate([nx + sx * sw_leg_x - 0.35, bar_y0 + sw_body_d, nav_z + sz * 2.25 - 0.35]) cube([0.7, 4, 0.7]);
 }
 
-module switch_bar_print() translate([0, 0, -(bar_y0 - lip_t)]) rotate([90, 0, 0]) switch_bar();
+module switch_bar_print() {
+    translate([0, 0, -(bar_y0 - lip_t)]) rotate([90, 0, 0]) switch_bar();
+    // the three keeper sticks lie flat beside the bar
+    for (i = [0:2]) translate([-12 + i * 9, -bar_top_z - 4 - keep_h, 0])
+        cube([sw_body - 2 * keep_fit, keep_h, body_back - bar_y0 - 2 * keep_fit]);
+}
 
 assert(nav_plunger_gap + sw_plunger - lip_t > 0.6, "bar front too close to the button flanges");
 assert(mid_half < rail_in_x, "lip part would hit the rails");
+assert(leg_slot[0] > lip_hole / 2 + 0.2, "back wall between the leg slots is too narrow");
+assert(keep_proud < 0.3, "keeper stick would stop the lid closing");
 
 if (is_undef(no_print)) switch_bar_print();
