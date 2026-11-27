@@ -61,6 +61,7 @@ hook_t = 1.0; hook_gap = 0.4; hook_lip = 0.5; hook_h = 3.0; hook_play = 0.15;
 // --- yoke --------------------------------------------------------------------
 col_xy   = [23, 10.0];                     // clears the motor ears
 col_w    = 3.0;
+pin_h    = 3.0;                            // yoke can rise 2.2 before the base plate stops it; the pins stay engaged
 rail_z   = 36.8;                           // ULN plug tops out at 36.6
 rail_t   = 2.0;
 rail_y   = [9.0, 11.0];                    // in front of the ULN parts, over the ear plate
@@ -149,7 +150,7 @@ module uln_mount() {
 module columns() {
     for (sx = [-1, 1], sy = [-1, 1]) translate([sx * col_xy[0], sy * col_xy[1], 0]) {
         translate([-col_w / 2, -col_w / 2, st - 0.01]) cube([col_w, col_w, rail_z - st + 0.01]);
-        translate([0, 0, rail_z - 0.01]) cylinder(d = 2.0, h = 1.6);
+        translate([0, 0, rail_z - 0.01]) cylinder(d = 2.0, h = pin_h);
     }
 }
 
@@ -218,6 +219,8 @@ assert(rail_z + rail_t < hall_keep_z, "yoke rail reaches the Hall retainer");
 assert(uln_z0 + uln[1] < hall_keep_z, "ULN2003 reaches the Hall retainer");
 assert(mcp_z0 + pcb_t + 5.54 < mot_seat, "MCP parts touch the motor can");
 assert(mcp_z0 - st > 0.4, "MCP pads too thin");
+assert(rail_z + pin_h < base_under - 0.5, "yoke pins reach the base plate");
+assert(pin_h > base_under - rail_z - rail_t, "yoke can lift off its pins");
 assert(abs(mot_seat + 0.1 + motor_can_h + motor_boss_h - cam_hub_z) < 0.11, "motor ring top is not at the cam hub");
 
 part = "sled";   // -D part="yoke" for the other print
