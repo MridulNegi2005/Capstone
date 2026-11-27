@@ -10,11 +10,12 @@
 // 1. Push each button through its front-wall hole from inside the pod, flat side down.
 // 2. Slide the empty bar down the two shell rails until it rests on the floor.
 // 3. Solder the wires on the switch legs outside the pod.
-// 4. Lower each switch into its slot from above, plunger to the front. The plunger runs
-//    down the slot in the front lip; the four legs run down the two slots in the back wall.
-// 5. Drop a keeper stick into each slot on top of its switch. The lid holds the sticks
-//    down, and the sticks hold the switches down.
-// To remove a switch: lid off, pull the stick, lift the switch out by its wires.
+// 4. Pass each switch in through the big window from behind and lower it into its slot,
+//    plunger to the front. The plunger runs down the slot in the front lip; the four legs
+//    run down the two slots in the back wall.
+// 5. Drop a keeper stick down through the hole in the top strip onto each switch. The lid
+//    holds the sticks down, and the sticks hold the switches down.
+// To remove a switch: lid off, pull the stick, lift the switch out through the window.
 // =========================================================
 
 include <esp32_pod_params.scad>
@@ -28,6 +29,8 @@ keep_fit   = 0.15;                 // keeper stick to slot, per side
 keep_proud = 0.2;                  // stick top above the bar top; the lid is 0.3 above the bar
 
 bar_h = bar_top_z - pod_floor;
+win_z0 = nav_z + 7;                // window bottom = top of the switch slots
+win_z1 = bar_top_z - 3;            // window top; the 3 mm strip above it has a hole per keeper stick
 sw_top = nav_z + 3;                // top of a 6 x 6 switch body
 
 // assembled position: x/y as in the pod, z from the pod floor
@@ -39,17 +42,18 @@ module switch_bar() {
         }
         for (nx = nav_x_positions) {
             z0 = nav_z - sw_body / 2;
-            // body slot, open to the top, closed at the back
-            translate([nx - sw_body / 2, bar_y0 - 0.01, z0]) cube([sw_body, body_back - bar_y0 + 0.01, bar_h]);
+            // body slot up to the window, closed at the back; above the window a hole for the keeper stick
+            translate([nx - sw_body / 2, bar_y0 - 0.01, z0]) cube([sw_body, body_back - bar_y0 + 0.01, win_z0 - z0 + 0.01]);
+            translate([nx - sw_body / 2, bar_y0 - 0.01, win_z1 - 0.01]) cube([sw_body, body_back - bar_y0 + 0.01, bar_top_z - win_z1 + 1]);
             // plunger slot through the front lip, open to the top
             translate([nx, bar_y0 + 0.01, nav_z]) rotate([90, 0, 0]) cylinder(d = lip_hole, h = lip_t + 1, $fn = 40);
-            translate([nx - lip_hole / 2, bar_y0 - lip_t - 1, nav_z]) cube([lip_hole, lip_t + 1.02, bar_h]);
+            translate([nx - lip_hole / 2, bar_y0 - lip_t - 1, nav_z]) cube([lip_hole, lip_t + 1.02, win_z0 - nav_z + 0.01]);
             // two leg slots through the back wall, open to the top; the wall between them takes the press
             for (sx = [-1, 1]) translate([nx + (sx > 0 ? leg_slot[0] : -leg_slot[1]), body_back - 0.2, z0])
-                cube([leg_slot[1] - leg_slot[0], bar_y1 - body_back + 1.2, bar_h]);
+                cube([leg_slot[1] - leg_slot[0], bar_y1 - body_back + 1.2, win_z0 - z0 + 0.01]);
         }
-        // no window above the switches any more: with the slots open to the top it would cut
-        // the top strip loose. The wires leave through the leg slots at the back.
+        // window above the switches: a finger grip, less plastic, and the way in for the switches
+        translate([-bar_half + 4, bar_y0 - lip_t - 1, win_z0]) cube([2 * bar_half - 8, bar_y1 - bar_y0 + lip_t + 2, win_z1 - win_z0]);
     }
 }
 
