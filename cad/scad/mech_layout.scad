@@ -365,7 +365,7 @@ finger_tip_in  = 0.4;    // ridge contact line, measured from the foot toward th
                          // It was 1.5, which tipped the dot end down. Further out needs arms with a tail.
 // [arm, tongue direction (deg, sheet plane)] from a clash search: every tongue at
 // full length, at least 6.3 mm of sheet between any two slots.
-finger_dirs    = [40, 120, 35, 45, 25, 30];
+finger_dirs    = [35, 90, 20, 30, 45, 30];   // 2026-11-27: re-searched after the ridges moved out; every slot 2.5 mm from the sheet edge (was 0.33)
 
 beam_top_z     = cam_flat_z + arm_y + arm_h;        // arm beam top, dot down
 function finger_tip(d) =
