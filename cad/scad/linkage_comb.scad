@@ -32,7 +32,7 @@ floor_z    = arm_y - 0.7;               // 2.8: arm underside 3.5 at its lowest;
 wall_top   = arm_y + arm_h - finger_preload - 0.2;   // 6.0: 0.2 under the sheet ridges
 comb_top   = floor_z;                   // kept for older checks: the floor level
 comb_h     = wall_top - rest_z;
-petg_fit   = 0.25;                      // per side, PETG prints holes small
+petg_fit   = 0.30;                      // per side, PETG prints holes small. The resin arms measure 1.1-1.2, not 1.0
 min_wall   = 0.8;                       // thinner walls are dropped (two 0.4 lines)
 head_d     = 6.0;                       // M2 pan head 4-5 mm + room
 // --- plan ----------------------------------------------------------------
@@ -75,7 +75,9 @@ module rounded_square(side, r, h) {
 module arm_asm(d) import(str("../assets/assembled_arm_", d, ".stl"));
 
 // Plan shape of each arm, and of the part of it that hangs below the floor (the foot).
-module arm_plan(d)  hull() projection() arm_asm(d);   // each arm is a straight strip in plan
+// Only the part of the arm inside the wall height. The hull of the WHOLE arm took in the
+// 2.2 mm flange above the walls, so every slot was a wedge, 2.7 wide at the centre (R3 bug).
+module arm_plan(d)  hull() projection() intersection() { arm_asm(d); translate([-50,-50,floor_z - 0.01]) cube([100,100,wall_top - floor_z + 0.02]); }
 module foot_plan(d) hull() projection() intersection() { arm_asm(d); translate([-50,-50,-5]) cube([100,100,floor_z + 5.001]); }
 
 module orientation_dot() {
