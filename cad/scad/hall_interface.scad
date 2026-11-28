@@ -8,7 +8,10 @@ hall_fit=0.2; hall_floor_t=0.4; hall_air_gap=0.4;   // 0.2: press fit (PETG prin
 // radially, bend down 2 mm out, and hang in free space beside the motor cup.
 // The magnet stays at homing_mag_angle in the cam: the firmware homes 90 deg earlier.
 hall_angle = 0;
-hall_wire_w=4; hall_wire_d=0.8;
+// 2026-11-28 MEASURED: legs with solder and heat shrink are 9.0 wide (3 tubes side by side).
+// 0.6 extra because PETG prints slots ~0.2 small. The tubes are ~3 thick and the slot is only
+// 1.2 deep under the cam pocket, so they stand ~1.8 below the plate; that space is free.
+hall_wire_w=9.6; hall_wire_d=0.8;
 hall_pocket_x=homing_mag_r*cos(hall_angle);
 hall_pocket_y=homing_mag_r*sin(hall_angle);
 // 5 - 3.4 pocket - 0.4 roof = 1.2mm recess; body projects below base.
@@ -25,7 +28,9 @@ module hall_sensor_pocket(repair_raise,plate_thickness,plate_width) {
         translate([-(hall_body_d+hall_fit)/2, -(hall_body_w+hall_fit)/2, -0.1])
             cube([hall_body_d+hall_fit, hall_body_w+hall_fit, depth+0.1]);
         // leg slot: the sensor lies flat (it must face the magnet), so its legs leave horizontally.
-        // The slot runs out to the plate edge; bend the legs down anywhere 2-10 mm from the body.
-        translate([0, -hall_wire_w/2, -0.1]) cube([plate_width / 2 - homing_mag_r + 3, hall_wire_w, depth+0.1]);
+        // The slot starts at the body's outer face so the pocket keeps its side walls (press fit),
+        // and runs out to the plate edge. Bend the bundle down 6-9 mm from the body.
+        translate([(hall_body_d+hall_fit)/2 - 0.01, -hall_wire_w/2, -0.1])
+            cube([plate_width / 2 - homing_mag_r + 3, hall_wire_w, depth+0.1]);
     }
 }
