@@ -44,6 +44,6 @@ motor_shaft_usable = motor_shaft_len - motor_boss_h;   // 7.5mm of grabbable sha
 // exterior OPPOSITE the shaft. The shaft is offset to +X of the can centre, so
 // the block points -X. The old mid-plate collar cut its escape notch on +Y,
 // which is 90 degrees wrong, and the motor would not have dropped in.
-motor_wire_block_w = 16.0;  // SPEC   width across the block, to be confirmed
+motor_wire_block_w = 14.6;  // MEASURED 2026-11-28 (was SPEC 16.0); a little wider near the can
 motor_wire_block_h = 8.0;   // SPEC   height of the block
 motor_wire_side    = "-X";  // documentation only; the notch is cut on -X below

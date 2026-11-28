@@ -39,7 +39,7 @@ gap        = 0.4;                          // sled to walls
 can_c  = [0, -motor_shaft_off];            // can centre: the shaft stays at the origin
 ring_r = [motor_can_dia / 2 + 0.3, motor_can_dia / 2 + 3.0];   // 0.3 round the can (PETG prints it ~0.1 small): snug, not loose
 ring_h = 9.0;                              // cup grips 9 mm of the 19 mm can (was 4)
-blk_w  = motor_wire_block_w + 0.4;         // wire block notch: 0.2 each side, so the can cannot turn. MEASURE the block.
+blk_w  = motor_wire_block_w + 0.6;         // wire block notch, 15.2: 0.3 each side (the block widens a little near the can)
 ledge_r = motor_can_dia / 2 - 1.5;         // the can bottom rests on this ledge
 win_y   = 10.75;                           // side window half width: MCP board is 20 wide
 
@@ -213,7 +213,7 @@ module print_sled_v2() translate([0, 0, -box_floor]) electronics_sled_v2();
 module print_yoke_v2() translate([0, 0, rail_z + rail_t]) rotate([180, 0, 0]) pogo_yoke_v2();
 
 // --- what goes on it, for checks and renders --------------------------------
-module motor_v2() rotate([0, 0, 90]) motor_env(mot_seat + 0.1, motor_can_h, motor_boss_h);
+module motor_v2() rotate([0, 0, 90]) motor_env(mot_seat + 0.1, motor_can_h, motor_boss_h, motor_wire_block_w);
 module uln_v2()   translate([0, uln_y + drv_x, uln_z0 - seat_z]) rotate([0, 0, -90]) driver_env();
 // mcp_env stands in the XZ plane facing -Y; lay it flat, parts up, under the can
 module mcp_v2() translate([0, can_c[1] - mcp[1] / 2 - seat_z, mcp_z0 + mcp_y + pcb_t / 2])

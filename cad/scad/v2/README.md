@@ -52,5 +52,5 @@ Version 2 puts all parts below the base plate on one removable sled. You build a
 - The motor ear hole size is assumed (4.2 mm). Check it before you print the v1 frame.
 - The JST socket position on the MCP23017 board is not known. The plug leaves the board edge under the motor.
 - The motor cup has open sides (+X and -X) for the MCP board. The front and back walls are 9 mm tall.
-- The wire block notch is sized for a 16.0 mm block (SPEC). Measure the block width before you print the sled.
+- The wire block notch is 15.2 mm wide, for the measured 14.6 mm block.
 - The Hall sensor is at +X, in a press-fit pocket under the base plate. Its legs run out along a slot to the +X edge. Bend them down 2 to 10 mm from the sensor body. The magnet in the cam is at +Y, so the firmware must home 90 degrees earlier.

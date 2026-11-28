@@ -36,11 +36,11 @@ module mcp_env() {
 
 // 28BYJ-48 in the tall-box frame (MEASURED sizes from motor_spec.scad)
 // Defaults are the v1 numbers. v2 passes the measured can and ring heights.
-module motor_env(z0 = 15.5, can_h = 19, boss_h = 2) {
+module motor_env(z0 = 15.5, can_h = 19, boss_h = 2, blk_w = 16) {
     et = z0 + can_h;
     translate([-7.5, 0, z0]) cylinder(d = 28.1, h = can_h, $fn = 100);
     translate([0, 0, et]) cylinder(d = 9, h = boss_h, $fn = 60);
     translate([0, 0, et + boss_h]) intersection() { cylinder(d = 5, h = 7.5, $fn = 40); translate([-3, -1.5, 0]) cube([6, 3, 7.5]); }   // 3 mm flats, along Y like the cam bore
     hull() for (y = [-17.35, 17.35]) translate([-7.5, y, et - 1]) cylinder(d = 7, h = 1, $fn = 40);
-    translate([-25, -8, z0]) cube([5, 16, 8]);
+    translate([-25, -blk_w / 2, z0]) cube([5, blk_w, 8]);
 }
