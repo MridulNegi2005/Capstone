@@ -182,35 +182,35 @@ module electronics_sled_v2() {
     columns();
 }
 
-// --- yoke ----------------------------------------------------------------------
-module carrier(sx) mirror([sx < 0 ? 1 : 0, 0, 0]) difference() {
+// --- yoke: two identical side pieces -----------------------------------------
+// v1 and v2 were one piece printed upright. Its spring arms were stacks of layers, and
+// bending an arm pulls the layers apart: it snapped where the arm met the carrier.
+// Now each side is its own piece, printed LYING ON ITS OUTER FACE, so the layers run
+// along the arms and a bend stretches the plastic along the layers.
+// Each piece: the pogo carrier, two spring arms 1.5 thick and 6 wide, and a shelf strip
+// on top of each arm that sits on a column pin. No middle bar, no ear tabs (the tight
+// 9 mm cup holds the motor). The outer face is one plane at the box wall, x = 30.
+frame_x = [28.5, 30.0];
+arm_w   = [7.0, 13.0];                     // arm span in y, each side
+shelf_x = 19.0;                            // shelf strip inner end
+shelf_y = [6.5, 13.0];
+module yoke_side() difference() {
     union() {
-        translate([arm_x[0], -car_y, car_z[0]]) cube([arm_x[1] - arm_x[0], 2 * car_y, car_z[1] - car_z[0]]);
-        translate([pad_x[0] - 0.01, -pogo_pocket_l / 2 + 0.2, dock_center_z - pogo_flange_w / 2 + 0.2])
-            cube([pad_x[1] - pad_x[0] + 0.01, pogo_pocket_l - 0.4, pogo_flange_w - 0.4]);
+        translate([frame_x[0], -car_y, car_z[0]]) cube([frame_x[1] - frame_x[0], 2 * car_y, car_z[1] - car_z[0]]);
+        for (sy = [-1, 1]) {
+            translate([frame_x[0], sy > 0 ? arm_w[0] : -arm_w[1], car_z[1] - 0.01]) cube([frame_x[1] - frame_x[0], arm_w[1] - arm_w[0], rail_z + rail_t - car_z[1] + 0.01]);
+            translate([shelf_x, sy > 0 ? shelf_y[0] : -shelf_y[1], rail_z]) cube([frame_x[0] - shelf_x + 0.01, shelf_y[1] - shelf_y[0], rail_t]);
+        }
     }
-    translate([arm_x[0] - 1, -tail_win[0], dock_center_z - tail_win[1]]) cube([5, 2 * tail_win[0], 2 * tail_win[1]]);
+    for (sy = [-1, 1]) translate([col_xy[0], sy * col_xy[1], rail_z - 1]) cylinder(d = col_pin + 0.4, h = rail_t + 2);
+    translate([frame_x[0] - 1, -tail_win[0], dock_center_z - tail_win[1]]) cube([5, 2 * tail_win[0], 2 * tail_win[1]]);
 }
 
-module pogo_yoke_v2() {
-    difference() {
-        union() {
-            for (sy = [-1, 1]) translate([-arm_x[1], sy > 0 ? rail_y[0] : -rail_y[1], rail_z]) cube([2 * arm_x[1], rail_y[1] - rail_y[0], rail_t]);
-            for (sx = [-1, 1], sy = [-1, 1]) translate([sx * col_xy[0], sy * col_xy[1], rail_z]) cylinder(d = 6.4, h = rail_t);   // boss round each column hole
-        }
-        for (sx = [-1, 1], sy = [-1, 1]) translate([sx * col_xy[0], sy * col_xy[1], rail_z - 1]) cylinder(d = col_pin + 0.4, h = rail_t + 2);
-    }
-    for (sx = [-1, 1]) {
-        for (sy = [-1, 1]) mirror([sx < 0 ? 1 : 0, 0, 0])
-            translate([arm_x[0], sy > 0 ? rail_y[0] : -rail_y[1], car_z[1] - 0.01]) cube([arm_x[1] - arm_x[0], rail_y[1] - rail_y[0], rail_z - car_z[1] + 0.02]);
-        carrier(sx);
-        // tab that holds the motor ear down
-        translate([sx * (motor_ear_span / 2) - 1.75, -rail_y[0] - 0.1, ear_top + 0.1]) cube([3.5, 2.6, rail_z - ear_top - 0.1 + 0.01]);
-    }
-}
+module pogo_yoke_v2() for (sx = [-1, 1]) mirror([sx < 0 ? 1 : 0, 0, 0]) yoke_side();
 
 module print_sled_v2() translate([0, 0, -box_floor]) electronics_sled_v2();
-module print_yoke_v2() translate([0, 0, rail_z + rail_t]) rotate([180, 0, 0]) pogo_yoke_v2();
+// both side pieces, outer face down, 30 mm apart
+module print_yoke_v2() for (i = [0, 1]) translate([0, i * 32, frame_x[1]]) rotate([0, 90, 0]) yoke_side();
 
 // --- what goes on it, for checks and renders --------------------------------
 module motor_v2() rotate([0, 0, 90]) motor_env(mot_seat + 0.1, motor_can_h, motor_boss_h, motor_wire_block_w);
@@ -225,7 +225,8 @@ module pogo_seated(sx) mirror([sx < 0 ? 1 : 0, 0, 0]) translate([0, 0, dock_cent
     translate([pad_x[1] - 4, -5.5, -0.5]) cube([4, 11, 1]);
 }
 
-assert(rail_z + rail_t < hall_keep_z, "yoke rail reaches the Hall retainer");
+assert(rail_z + rail_t < hall_keep_z, "yoke shelf reaches the base plate zone");
+assert(col_xy[0] + col_w / 2 < frame_x[0] - 1.9 - 0.5, "spring arm hits a column when bent in");
 assert(uln_z0 + uln[1] < hall_keep_z, "ULN2003 reaches the Hall retainer");
 assert(mcp_z0 + pcb_t + 5.54 < mot_seat, "MCP parts touch the motor can");
 assert(mcp_z0 - st > 0.4, "MCP pads too thin");
