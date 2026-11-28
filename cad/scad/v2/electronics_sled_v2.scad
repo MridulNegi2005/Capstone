@@ -59,7 +59,7 @@ uln_pw  = 4.6;                             // ULN bars: wider and thicker than t
 uln_peg = [uln_hole_d - 0.2, uln_hole_d - 0.6];   // 2.8 root (snug in the 3.0 hole), 2.4 tip to lead the board on
 mcp_win = [mcp[0] / 2 - 1.9, mcp[1] / 2 + 0.1];   // floor window half sizes: the MCP solder side (2.0 deep) hangs into it
 peg_len = 1.2;
-hook_t = 1.2; hook_gap = 0.4; hook_lip = 0.5; hook_h = 4.0; hook_play = 0.25;
+hook_t = 1.2; hook_gap = 0.4; hook_lip = 0.7; hook_h = 5.0; hook_play = 0.1;   // lip 0.1 over the board face: holds it hard on its pads, no rattle
 
 // --- yoke --------------------------------------------------------------------
 col_xy   = [23, 10.0];                     // clears the motor ears
