@@ -78,13 +78,15 @@ module arm_asm(d) import(str("../assets/assembled_arm_", d, ".stl"));
 // Only the part of the arm inside the wall height. The hull of the WHOLE arm took in the
 // 2.2 mm flange above the walls, so every slot was a wedge, 2.7 wide at the centre (R3 bug).
 module arm_plan(d)  hull() projection() intersection() { arm_asm(d); translate([-50,-50,floor_z - 0.01]) cube([100,100,wall_top - floor_z + 0.02]); }
-// Foot pocket: loose ACROSS the arm like the slot, tight ALONG it. The resin foot is accurate
-// along the arm (that is in the print plane), and a tight fit there stops the arm rocking
-// end over end (the seesaw).
-foot_radial_fit = 0.15;
-module foot_pocket2d(d) intersection() {
+// Foot hole: ROUND and generous (2026-11-28). The tight 0.15 radial fit printed too small three
+// times and the feet would not go in. The hole does not have to locate the arm: the wall slot
+// above already holds it sideways and along its length, and the resin tile holds it from above.
+// d 2.6 prints ~2.4 in PETG; the grown resin foot is ~1.6 x 1.3, 2.05 across its corner.
+// The hole stops at the floor top, so it never notches the slot walls.
+foot_hole_d = 2.6;
+module foot_pocket2d(d) union() {
+    translate(foot_pos(d)) circle(d = foot_hole_d);
     offset(delta = petg_fit + 0.05) foot_plan(d);
-    translate(foot_pos(d)) rotate(asm_ang(d)) square([riser_w + 2 * foot_radial_fit, 20], center = true);
 }
 module foot_plan(d) hull() projection() intersection() { arm_asm(d); translate([-50,-50,-5]) cube([100,100,floor_z + 5.001]); }
 
@@ -114,7 +116,7 @@ module linkage_comb() {
             translate([0, 0, floor_z]) linear_extrude(wall_top - floor_z) walls2d();
             orientation_dot();
         }
-        for (d = [1:6]) translate([0, 0, rest_z - 1]) linear_extrude(10) foot_pocket2d(d);
+        for (d = [1:6]) translate([0, 0, rest_z - 1]) linear_extrude(floor_z - rest_z + 1.01) foot_pocket2d(d);
         for (sx = [-1, 1], sy = [-1, 1]) {
             translate([sx * peg_xy, sy * peg_xy, rest_z - 0.1]) cylinder(d = peg_d, h = comb_h + 1);
             translate([sx * standoff_x, sy * standoff_y, rest_z - 0.1]) cylinder(d = standoff_d + standoff_fit, h = comb_h + 1);
