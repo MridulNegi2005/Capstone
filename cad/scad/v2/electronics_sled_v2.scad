@@ -47,7 +47,7 @@ win_y   = 10.75;                           // side window half width: MCP board 
 pcb_t = pcb;
 uln = [35, 32];                            // board size
 uln_hole_in = 2.2;                         // MEASURED
-uln_hole_d  = 2.2;
+uln_hole_d  = 3.0;                         // MEASURED 2026-11-28: the holes are 3.0 (2.2 was wrong)
 uln_y  = 21.5;                             // board mid-plane: plug clears the can, mount behind it
 uln_z0 = st + 1.0;                         // 6.6
 mcp = [31, 20];
@@ -56,7 +56,7 @@ mcp_hole_d  = 2.0;
 mcp_z0 = mot_seat - 0.66 - 5.54 - pcb;     // 6.2: parts top 0.66 under the can
 pad_t = 2.0; bar_t = 3.4; pw = 3.4;
 uln_pw  = 4.6;                             // ULN bars: wider and thicker than the first sled, which snapped
-uln_peg = [1.7, 1.3];                      // ULN pegs, root and tip: the first 1.9 pegs were too fat for the board holes
+uln_peg = [uln_hole_d - 0.2, uln_hole_d - 0.6];   // 2.8 root (snug in the 3.0 hole), 2.4 tip to lead the board on
 mcp_win = [mcp[0] / 2 - 1.9, mcp[1] / 2 + 0.1];   // floor window half sizes: the MCP solder side (2.0 deep) hangs into it
 peg_len = 1.2;
 hook_t = 1.2; hook_gap = 0.4; hook_lip = 0.5; hook_h = 4.0; hook_play = 0.25;
