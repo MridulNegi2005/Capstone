@@ -30,7 +30,7 @@ Version 2 puts all parts below the base plate on one removable sled. You build a
 
 1. Push the MCP23017 board onto the four pegs under the ring, parts up. The side hooks click over its edges.
 2. Push the ULN2003 board onto the four pegs on the back towers, chip side toward the ring. The side hooks click over its chip face.
-3. Put one sheet of printer paper (0.1 mm) on the ledge. Put the motor into the ring on the paper. The wire block goes into the gap at the front.
+3. Put one sheet of printer paper (0.1 mm) on the ledge. Put the motor into the cup on the paper. The wire block goes into the notch at the front. The notch stops the motor from turning.
 4. Glue each pogo connector to its yoke carrier. The ear plate goes on the raised pad. The pin tails go through the window.
 5. Put the yoke onto the four columns. The front tabs press on the motor ears.
 6. Solder all wires on the table.
@@ -51,4 +51,6 @@ Version 2 puts all parts below the base plate on one removable sled. You build a
 
 - The motor ear hole size is assumed (4.2 mm). Check it before you print the v1 frame.
 - The JST socket position on the MCP23017 board is not known. The plug leaves the board edge under the motor.
-- The motor cup has open sides (+X and -X) for the MCP board. Only the front and back walls hold the ring.
+- The motor cup has open sides (+X and -X) for the MCP board. The front and back walls are 9 mm tall.
+- The wire block notch is sized for a 16.0 mm block (SPEC). Measure the block width before you print the sled.
+- The Hall sensor is at +X, in a press-fit pocket under the base plate. Its legs run out along a slot to the +X edge. Bend them down 2 to 10 mm from the sensor body. The magnet in the cam is at +Y, so the firmware must home 90 degrees earlier.

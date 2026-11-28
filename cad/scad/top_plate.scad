@@ -106,8 +106,12 @@ module rounded_rect(lx, ly, r, h) {
 // The rebate FLOOR is the GLUE SHELF: a 2mm-wide ledge all round, ~106mm2 of
 // contact. Both features are easy on a 0.4mm nozzle, which is the whole point.
 module insert_pocket() {
-    body_op  = insert_body + insert_fit;      // 11.2
-    flange_op = insert_flange + insert_fit;   // 15.2
+    // 2026-11-28: PRESS FIT, no glue. The body hole is cut at exactly the tile body size;
+    // PETG prints a square hole about 0.15 small, so the body is gripped ~0.07 per side and
+    // has to be pressed in. The flange rebate keeps 0.15 per side so the brittle resin flange
+    // never takes the load. Press it in flat (wood block on top, or a vice); do not hammer it.
+    body_op  = insert_body;                   // 11.0
+    flange_op = insert_flange + 0.3;          // 15.3
     // through opening for the tile body
     translate([0, 0, -1])
         linear_extrude(plate_thickness + 2)

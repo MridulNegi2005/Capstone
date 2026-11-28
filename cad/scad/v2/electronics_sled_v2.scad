@@ -32,13 +32,14 @@ cam_hub_z  = 36.5;                         // cam hub bottom = ring top, same st
 mot_seat   = floor((cam_hub_z - motor_boss_h - motor_can_h - 0.1 - box_floor) / 0.2 + 0.001) * 0.2 + box_floor;   // 14.0
 ear_top    = mot_seat + 0.1 + motor_can_h; // 33.25
 base_under = 41.0;
-hall_keep_z = 39.2;                        // Hall retainer hangs below the base plate from here
+hall_keep_z = 39.2;                        // nothing above this under the base plate (the Hall sensor projects to 40.6)
 inner      = 60;
 gap        = 0.4;                          // sled to walls
 
 can_c  = [0, -motor_shaft_off];            // can centre: the shaft stays at the origin
-ring_r = [motor_can_dia / 2 + 0.7, motor_can_dia / 2 + 2.5];
-ring_h = 4.0;
+ring_r = [motor_can_dia / 2 + 0.3, motor_can_dia / 2 + 3.0];   // 0.3 round the can (PETG prints it ~0.1 small): snug, not loose
+ring_h = 9.0;                              // cup grips 9 mm of the 19 mm can (was 4)
+blk_w  = motor_wire_block_w + 0.4;         // wire block notch: 0.2 each side, so the can cannot turn. MEASURE the block.
 ledge_r = motor_can_dia / 2 - 1.5;         // the can bottom rests on this ledge
 win_y   = 10.75;                           // side window half width: MCP board is 20 wide
 
@@ -53,19 +54,22 @@ mcp = [31, 20];
 mcp_hole_in = 1.65;                        // MEASURED
 mcp_hole_d  = 2.0;
 mcp_z0 = mot_seat - 0.66 - 5.54 - pcb;     // 6.2: parts top 0.66 under the can
-pad_t = 2.0; bar_t = 2.4; pw = 3.4;
+pad_t = 2.0; bar_t = 3.4; pw = 3.4;
+uln_pw  = 4.6;                             // ULN bars: wider and thicker than the first sled, which snapped
+uln_peg = [1.7, 1.3];                      // ULN pegs, root and tip: the first 1.9 pegs were too fat for the board holes
 mcp_win = [mcp[0] / 2 - 1.9, mcp[1] / 2 + 0.1];   // floor window half sizes: the MCP solder side (2.0 deep) hangs into it
 peg_len = 1.2;
-hook_t = 1.0; hook_gap = 0.4; hook_lip = 0.5; hook_h = 3.0; hook_play = 0.15;
+hook_t = 1.2; hook_gap = 0.4; hook_lip = 0.5; hook_h = 4.0; hook_play = 0.25;
 
 // --- yoke --------------------------------------------------------------------
 col_xy   = [23, 10.0];                     // clears the motor ears
-col_w    = 3.0;
+col_w    = 4.5;                            // round columns with a cone foot (3.0 square snapped)
+col_pin  = 2.4;                            // pin into the yoke
 pin_h    = 3.0;                            // yoke can rise 2.2 before the base plate stops it; the pins stay engaged
 rail_z   = 36.8;                           // ULN plug tops out at 36.6
-rail_t   = 2.0;
-rail_y   = [9.0, 11.0];                    // in front of the ULN parts, over the ear plate
-arm_x    = [28.4, 29.6];
+rail_t   = 2.3;                            // top 39.1, under the base plate
+rail_y   = [8.5, 11.8];                    // 3.3 wide (was 2.0); ULN parts start at 12.2
+arm_x    = [27.8, 29.6];                   // spring arms 1.8 thick (was 1.2): about 1.4 % strain at the 1.9 mm bend
 pad_x    = [29.6, 30.0];                   // pushes the connector ear plate into its pocket
 car_z    = [12.0, 19.0];
 car_y    = 14.0;
@@ -95,7 +99,7 @@ module cradle() translate([can_c[0], can_c[1], 0]) difference() {
     translate([0, 0, mot_seat]) cylinder(r = ring_r[0], h = ring_h + 1, $fn = 96);
     translate([0, 0, st - 1]) cylinder(r = ledge_r, h = mot_seat - st + 1.01, $fn = 96);
     translate([-ring_r[1] - 1, -win_y, st - 1]) cube([2 * ring_r[1] + 2, 2 * win_y, 30]);
-    translate([-9, -ring_r[1] - 1, mot_seat]) cube([18, ring_r[1] + 1 - win_y + 0.01, ring_h + 1]);   // wire block
+    translate([-blk_w / 2, -ring_r[1] - 1, mot_seat]) cube([blk_w, ring_r[1] + 1 - win_y + 0.01, ring_h + 1]);   // wire block notch
 }
 
 // --- MCP: flat under the motor, parts up --------------------------------------
@@ -127,17 +131,22 @@ module uln_mount() {
     y_bar = yb + pad_t;                    // bar starts behind the pads
     for (sx = [-1, 1]) {
         x = sx * (uln[0] / 2 - uln_hole_in);
-        translate([x - pw / 2, y_bar - 0.01, st - 0.01]) cube([pw, bar_t + 0.01, uln_z0 + uln[1] - st]);
+        translate([x - uln_pw / 2, y_bar - 0.01, st - 0.01]) cube([uln_pw, bar_t + 0.01, uln_z0 + uln[1] - st]);
+        // gusset from the back of the bar down to the floor
+        hull() {
+            translate([x - uln_pw / 2, y_bar + bar_t - 0.01, st - 0.01]) cube([uln_pw, 0.01, 12]);
+            translate([x - uln_pw / 2, inner / 2 - gap - 0.6, st - 0.01]) cube([uln_pw, 0.01, 0.6]);
+        }
         for (hz = [uln_z0 + uln_hole_in, uln_z0 + uln[1] - uln_hole_in]) {
             z0 = max(hz - 2.5, uln_z0); z1 = min(hz + 2.5, uln_z0 + uln[1]);
-            translate([x - pw / 2, yb, z0]) cube([pw, pad_t + 0.01, z1 - z0]);
-            translate([x, yb + 0.01, hz]) rotate([90, 0, 0]) cylinder(d1 = uln_hole_d - 0.3, d2 = uln_hole_d - 0.7, h = peg_len + 0.01);
+            translate([x - pw / 2, yb, z0]) cube([pw, pad_t + 0.01, z1 - z0]);   // pads stay narrow: they touch only the hole area
+            translate([x, yb + 0.01, hz]) rotate([90, 0, 0]) cylinder(d1 = uln_peg[0], d2 = uln_peg[1], h = peg_len + 0.01);
             // hook: root on the back of the bar, arm past the board edge, lip over the chip face
             xa = sx * (uln[0] / 2 + hook_gap);
             xb = xa + sx * hook_t;
             yl = yf - hook_play;
             hz0 = max(hz - hook_h / 2, uln_z0); hz1 = min(hz + hook_h / 2, uln_z0 + uln[1]);
-            translate([min(x + sx * pw / 2, xb), y_bar + bar_t - 1.0, hz0]) cube([abs(xb - (x + sx * pw / 2)), 1.0, hz1 - hz0]);
+            translate([min(x + sx * uln_pw / 2, xb), y_bar + bar_t - 1.0, hz0]) cube([abs(xb - (x + sx * uln_pw / 2)), 1.0, hz1 - hz0]);
             translate([min(xa, xb), yl - 1.0, hz0]) cube([hook_t, y_bar + bar_t - (yl - 1.0), hz1 - hz0]);
             hull() {
                 translate([min(xa, sx * (uln[0] / 2 - hook_lip)), yl - 0.01, hz0]) cube([abs(xa - sx * (uln[0] / 2 - hook_lip)) + 0.01, 0.01, hz1 - hz0]);
@@ -149,8 +158,9 @@ module uln_mount() {
 
 module columns() {
     for (sx = [-1, 1], sy = [-1, 1]) translate([sx * col_xy[0], sy * col_xy[1], 0]) {
-        translate([-col_w / 2, -col_w / 2, st - 0.01]) cube([col_w, col_w, rail_z - st + 0.01]);
-        translate([0, 0, rail_z - 0.01]) cylinder(d = 2.0, h = pin_h);
+        translate([0, 0, st - 0.01]) cylinder(d = col_w, h = rail_z - st + 0.01);
+        translate([0, 0, st - 0.01]) cylinder(d1 = col_w + 4, d2 = col_w, h = 4);
+        translate([0, 0, rail_z - 0.01]) cylinder(d = col_pin, h = pin_h);
     }
 }
 
@@ -186,9 +196,9 @@ module pogo_yoke_v2() {
     difference() {
         union() {
             for (sy = [-1, 1]) translate([-arm_x[1], sy > 0 ? rail_y[0] : -rail_y[1], rail_z]) cube([2 * arm_x[1], rail_y[1] - rail_y[0], rail_t]);
-            for (sx = [-1, 1], sy = [-1, 1]) translate([sx * col_xy[0], sy * col_xy[1], rail_z]) cylinder(d = 5.0, h = rail_t);   // boss round each column hole
+            for (sx = [-1, 1], sy = [-1, 1]) translate([sx * col_xy[0], sy * col_xy[1], rail_z]) cylinder(d = 6.4, h = rail_t);   // boss round each column hole
         }
-        for (sx = [-1, 1], sy = [-1, 1]) translate([sx * col_xy[0], sy * col_xy[1], rail_z - 1]) cylinder(d = 2.3, h = rail_t + 2);
+        for (sx = [-1, 1], sy = [-1, 1]) translate([sx * col_xy[0], sy * col_xy[1], rail_z - 1]) cylinder(d = col_pin + 0.4, h = rail_t + 2);
     }
     for (sx = [-1, 1]) {
         for (sy = [-1, 1]) mirror([sx < 0 ? 1 : 0, 0, 0])
