@@ -29,7 +29,7 @@ assert(pocket_l >= riser_w + 0.2,
 rest_z     = 1.0;                       // base_plate top, relative to cam flat
 clear_z    = pin_lift + 0.35;           // underside of the part over the cam
 floor_z    = arm_y - 0.5;               // 3.0: ID bumps (3.15) clear it by 0.15, so a sagging dot end is caught early (was 0.35)
-wall_top   = arm_y + arm_h - finger_preload - 0.2;   // 6.0: 0.2 under the sheet ridges
+wall_top   = arm_y + arm_h - finger_preload - 0.2;   // 5.5: 0.2 under the sheet ridges
 comb_top   = floor_z;                   // kept for older checks: the floor level
 comb_h     = wall_top - rest_z;
 petg_fit   = 0.30;                      // per side, PETG prints holes small. The resin arms measure 1.1-1.2, not 1.0
@@ -125,7 +125,7 @@ module linkage_comb() {
 }
 
 // --- CHECKS ---------------------------------------------------------------
-assert(comb_h > 4.5, str("comb only ", comb_h, "mm tall — a constant is undef"));
+assert(comb_h > 4.0, str("comb only ", comb_h, "mm tall — a constant is undef"));
 assert(floor_z > clear_z + 1.5, "floor too thin over the cam");
 assert(clear_z > pin_lift, "comb underside would strike the cam bumps");
 assert(comb_side/2 > cam_pocket_d/2, "comb does not reach past the cam pocket to rest on");

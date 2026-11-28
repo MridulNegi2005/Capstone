@@ -26,11 +26,11 @@ probes['heads_comb']='heads();comb();'
 for z in [0,.25,.5]:
  for n,b in [('comb','comb();'),('top_tile','union(){top();tile();}'),('heads','heads();')]:probes[n+'_arms_'+str(z)]=b+f'arms({z});'
 for v in ['finger_sheet_t080','finger_sheet_t100']:
- probes.update({f'{v}_top_tile':f'sheet("{v}");union(){{top();tile();}}',f'{v}_base':f'sheet("{v}");base();',f'{v}_comb':f'sheet("{v}");comb();',f'{v}_heads':f'sheet("{v}");heads();',f'{v}_tongues_up_0.95':f'tongues_up("{v}",0.95);union(){{top();tile();}}'})
+ probes.update({f'{v}_top_tile':f'sheet("{v}");union(){{top();tile();}}',f'{v}_base':f'sheet("{v}");base();',f'{v}_comb':f'sheet("{v}");comb();',f'{v}_heads':f'sheet("{v}");heads();',f'{v}_tongues_up_1.5':f'tongues_up("{v}",1.5);union(){{top();tile();}}'})
  for z in [0,.25,.5]:probes[f'{v}_flat_arms_{z}']=f'sheet_flat("{v}");arms({z});'
 probes.update({'driver_others':'driver_env();others();','driver_motor':'driver_env();motor_env();','mcp_others':'mcp_env();others();','mcp_motor':'mcp_env();motor_env();','mcp_driver':'mcp_env();driver_env();','motor_shell':'motor_env();shell();','motor_base':'motor_env();base();','motor_cam':'motor_env();cam();'})
 def check(item):
- n,b=item;p=V/(n+'.scad');p.write_text(h+'intersection(){'+b+'}');o=V/(n+'.stl');r=subprocess.run([exe,'--backend=Manifold','-o',str(o),str(p)],capture_output=True,text=True);(V/(n+'.log')).write_text(r.stderr)
+ n,b=item;p=V/(n+'.scad');p.write_text(h+'intersection(){'+b+'}');o=V/(n+'.stl');o.unlink(missing_ok=True);r=subprocess.run([exe,'--backend=Manifold','-o',str(o),str(p)],capture_output=True,text=True);(V/(n+'.log')).write_text(r.stderr)
  if 'ERROR:' in r.stderr or 'WARNING:' in r.stderr:raise RuntimeError(r.stderr)
  vol=abs(trimesh.load(o).volume) if o.exists() else 0
  print(n,vol,flush=True);return n,float(vol)

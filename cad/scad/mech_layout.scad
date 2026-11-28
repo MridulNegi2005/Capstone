@@ -357,9 +357,11 @@ finger_t       = 0.80;   // tongue: 0.8 / 1.0 tune the force. Top flush with fra
 finger_w       = 3.0;
 finger_len     = 14.0;   // root to ridge centre
 finger_slot    = 1.0;    // cut around each tongue: 2 x 0.5 first-layer lines, so it cannot fuse
-finger_preload = 0.3;    // ridge pushes the beam this far below its free height
+finger_preload = 0.8;    // ridge pushes the beam this far below its free height. 2026-11-28: 0.3 -> 0.8.
+                         // At 0.3 the ridges lost the arms (bench test, cam 0.4 low with no motor), the outer
+                         // end lifted and the dot barely moved. The comb walls follow (wall_top 6.0 -> 5.5).
 finger_relief_grow = 1.5;   // top-plate pocket reaches this far past each tongue on all sides (0.5 rubbed; 1.0 -> 1.5 2026-11-28: the tongues are weak springs, no friction allowed)
-finger_relief  = 2.0;    // top-plate pocket over each tongue. Tongue end rises 0.90 with the dot up: 1.1 to spare (was 1.6)
+finger_relief  = 2.0;    // top-plate pocket over each tongue. Tongue end rises ~1.46 with the dot up (preload 0.8): 0.5 to spare
 finger_tip_in  = 0.4;    // ridge contact line, measured from the foot toward the dot. The beam ENDS above the foot
                          // centre, so 0.4 is as far out as the ridge can press on flat beam (0.25 end fillet).
                          // It was 1.5, which tipped the dot end down. Further out needs arms with a tail.
