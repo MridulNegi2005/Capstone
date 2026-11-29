@@ -206,6 +206,7 @@ shelf_y  = [6.5, 13.0];
 col_hole = col_pin + 0.8;                  // 3.2: the 2.7 hole would not go over the printed column pins
 lock_x   = [shelf_x, 20.3];                // wedge top; it clears the column pin hole
 lock_top = base_under + 0.1;               // 0.1 squeeze when the base plate is screwed down
+lock_wedges = false;                       // 2026-11-30: the top frame locks the shelves and carries the Hall sensor
 car_cham = 1.0;
 module yoke_side(bend = 0) {
     sh = -bend;                            // carrier offset in x; the arms lean between it and the shelf
@@ -223,8 +224,8 @@ module yoke_side(bend = 0) {
                 }
                 ys = sy > 0 ? shelf_y[0] : -shelf_y[1];
                 translate([shelf_x, ys, rail_z]) cube([frame_x[0] - shelf_x + 0.01, shelf_y[1] - shelf_y[0], rail_t]);
-                // wedge: 45 degree back so it prints without support
-                translate([0, ys + 0.5, 0]) rotate([90, 0, 0]) translate([0, 0, -(shelf_y[1] - shelf_y[0] - 1)])
+                // wedge: 45 degree back so it prints without support (off when the frame locks the shelves)
+                if (lock_wedges) translate([0, ys + 0.5, 0]) rotate([90, 0, 0]) translate([0, 0, -(shelf_y[1] - shelf_y[0] - 1)])
                     linear_extrude(shelf_y[1] - shelf_y[0] - 1) polygon([[lock_x[0], rail_z + rail_t - 0.01], [lock_x[1] + lock_top - rail_z - rail_t, rail_z + rail_t - 0.01], [lock_x[1], lock_top], [lock_x[0], lock_top]]);
             }
         }
@@ -235,6 +236,47 @@ module yoke_side(bend = 0) {
         }
     }
 }
+
+// --- top frame: ties the two yoke sides together and carries the Hall sensor -------
+// 2026-11-30. Sits on the four column pins, on top of both yoke shelves, under the base
+// plate. The base plate presses it down (0.05 squeeze), so it also stops the yoke sides
+// tipping. The Hall sensor lies flat in a seat directly under the base plate's Hall pocket,
+// legs to +X, so it is fitted and wired with the sled outside the box. The bundle takes its
+// old route: along +X under the base plate slot, then down between the +X spring arms.
+// Prints upside down: the top face on the bed, no supports.
+frm_top   = base_under + 0.05;
+frm_rail  = [7.0, 13.0];                   // rail span in y, each side (the yoke shelves are 6.5..13)
+frm_x     = frame_x[0] - 0.6;              // rail ends clear the spring arms
+hall_xy   = [17.35, 0];                   // homing_mag_r in mech_layout.scad: the base plate pocket, under the cam magnet path
+hall_body = [3.1, 4.1, 1.6];               // x (along the legs) , y, thickness
+hall_fit  = 0.25;
+hall_top  = base_under - 0.1;              // 40.9: 2.2 below the magnet face
+seat_wall = 1.2;
+seat_bot  = rail_z + rail_t - 1.8;         // 37.3: block under the seat
+bundle_w  = 9.6;                           // MEASURED 9.0 heat-shrink bundle, starts at the body
+module hall_seat_cut() {
+    hx0 = hall_xy[0] - hall_body[0] / 2;
+    translate([hx0 - hall_fit, -hall_body[1] / 2 - hall_fit, hall_top - hall_body[2]]) cube([hall_body[0] + 2 * hall_fit + 0.01, hall_body[1] + 2 * hall_fit, 5]);
+    // legs and bundle leave +X from the body face
+    translate([hx0 + hall_body[0] - 0.05, -bundle_w / 2, seat_bot - 1]) cube([10, bundle_w, 10]);   // from the body face: the seat walls stop short of it
+}
+module yoke_frame() difference() {
+    union() {
+        for (sy = [-1, 1]) translate([-frm_x, sy > 0 ? frm_rail[0] : -frm_rail[1], rail_z + rail_t]) cube([2 * frm_x, frm_rail[1] - frm_rail[0], frm_top - rail_z - rail_t]);
+        // arm from the +Y rail to the seat, and the seat block
+        hx0 = hall_xy[0] - hall_body[0] / 2 - hall_fit - seat_wall;
+        hx1 = hall_xy[0] + hall_body[0] / 2 - 0.05;
+        translate([hx0, -hall_body[1] / 2 - hall_fit - seat_wall, seat_bot]) cube([hx1 - hx0, frm_rail[0] + hall_body[1] / 2 + hall_fit + seat_wall + 0.01, frm_top - seat_bot]);
+        translate([hx0, -frm_rail[0] - 0.01, rail_z + rail_t]) cube([hx1 - hx0, frm_rail[0] - hall_body[1] / 2 - hall_fit - seat_wall + 0.02, frm_top - rail_z - rail_t]);
+    }
+    hall_seat_cut();
+    for (sx = [-1, 1], sy = [-1, 1]) translate([sx * col_xy[0], sy * col_xy[1], rail_z - 1]) cylinder(d = col_hole, h = 10, $fn = 32);
+    // flat underside lead-in round each pin hole
+    for (sx = [-1, 1], sy = [-1, 1]) translate([sx * col_xy[0], sy * col_xy[1], rail_z + rail_t - 0.01]) cylinder(d1 = col_hole + 1.0, d2 = col_hole, h = 0.5, $fn = 32);
+}
+module hall_in_frame() translate([hall_xy[0] - hall_body[0] / 2, -hall_body[1] / 2, hall_top - hall_body[2]]) cube(hall_body);
+module print_frame_v2() translate([0, 0, frm_top]) rotate([180, 0, 0]) yoke_frame();
+
 yoke_seat_bend  = frame_x[1] - pad_x[1];                         // 1.1: the carrier rests on the wall face round the pocket
 yoke_slide_bend = yoke_seat_bend + pogo_flange_t + pogo_boss_t - pogo_pocket_d;   // 3.0: boss face back to the groove floor
 
@@ -272,4 +314,4 @@ assert(abs(mot_seat + 0.1 + motor_can_h + motor_boss_h - cam_hub_z) < 0.11, "mot
 
 part = "sled";   // -D part="yoke" for the other print, -D yoke_n=1 for one side
 yoke_n = 2;
-if (is_undef(no_print)) { if (part == "sled") print_sled_v2(); else print_yoke_v2(yoke_n); }
+if (is_undef(no_print)) { if (part == "sled") print_sled_v2(); else if (part == "frame") print_frame_v2(); else print_yoke_v2(yoke_n); }

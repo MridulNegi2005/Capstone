@@ -46,7 +46,8 @@ ALL |= {"0_first_layer_test": [CAL / "first_layer_test.stl"], "0_test_cube": [CA
 V2 = R / "cad/stl/v2"   # box v2 design, not on the order yet
 ALL |= {"v2_1_box": [V2 / "outer_box_v2.stl"], "v2_2_sled": [V2 / "electronics_sled_v2.stl"],
         "v2_3_pogo_yoke": [V2 / "pogo_yoke_v2.stl"],
-        "v2_3a_pogo_yoke_one_side": [V2 / "pogo_yoke_v2_one.stl"]}
+        "v2_3a_pogo_yoke_one_side": [V2 / "pogo_yoke_v2_one.stl"],
+        "v2_4_yoke_frame": [V2 / "yoke_frame_v2.stl"]}
 ONLY = set(sys.argv[1:])
 GC.mkdir(exist_ok=True)
 for name, stls in ALL.items():
