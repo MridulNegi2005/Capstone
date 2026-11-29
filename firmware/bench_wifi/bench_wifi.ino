@@ -237,8 +237,8 @@ input{font:inherit;width:90px;padding:8px;border-radius:8px;border:1px solid var
 <div class="row" style="margin-top:10px"><input id="w" style="width:160px" placeholder="type a word"><span>ms per letter <input id="hold" type="number" value="1500" min="300" step="100"></span><button class="p" onclick="go('/word?w='+encodeURIComponent($('w').value)+'&hold='+$('hold').value)">Spell it</button></div>
 <div id="wd" class="k" style="margin-top:6px"></div></div></div>
 <details style="margin-top:12px"><summary class="k">Calibrate (if the wrong dots come up)</summary>
-<p style="margin:8px 0">1. Find the magnet. 2. Show <b>a</b> (only dot 1 up). 3. Nudge until only dot 1 is up and sits in the middle of its flat. 4. Show <b>b</b>, <b>c</b>, <b>l</b>: if they are wrong but <b>a</b> is right, press Flip direction. The values are saved.</p>
-<div class="row"><button onclick="cal(-1019)">-1/4 turn</button><button onclick="cal(-64)">-1 slice</button><button onclick="cal(-8)">-8</button><button onclick="cal(8)">+8</button><button onclick="cal(64)">+1 slice</button><button onclick="cal(1019)">+1/4 turn</button><button onclick="go('/sethome')">Set this as home (no Hall)</button><button onclick="go('/cal?flip=1')">Flip direction</button><button onclick="go('/cal?reset=1')">Reset</button></div>
+<p style="margin:8px 0">1. Find the magnet (or Set this as home). 2. Press <b>a</b>. 3. Move the motor with the buttons below until only dot 1 is up, in the middle of its flat. 4. Press <b>Save</b>. 5. Check <b>b</b> and <b>l</b>: if they are wrong but <b>a</b> is right, press Flip direction, then repeat from 2.</p>
+<div class="row"><button onclick="jog(-1019)">-1/4 turn</button><button onclick="jog(-64)">-1 slice</button><button onclick="jog(-8)">-8</button><button onclick="jog(8)">+8</button><button onclick="jog(64)">+1 slice</button><button onclick="jog(1019)">+1/4 turn</button><button class="p" onclick="go('/cal?save=1')">Save: this is the letter shown</button><button onclick="go('/sethome')">Set this as home (no Hall)</button><button onclick="go('/cal?flip=1')">Flip direction</button><button onclick="go('/cal?reset=1')">Reset</button></div>
 <div class="k" style="margin-top:6px">offset <b id="co">0</b> half-steps &middot; direction <b id="cd">+1</b></div></details></div>
 <div class="card grid">
 <div><div class="k">MCP23017</div><div class="v" id="mcp">-</div></div>
@@ -251,7 +251,7 @@ input{font:inherit;width:90px;padding:8px;border-radius:8px;border:1px solid var
 <div class="card"><div class="k" style="margin-bottom:6px">Log</div><pre id="log"></pre></div>
 </main><script>
 const $=id=>document.getElementById(id);let miss=0;
-function cal(n){go('/cal?nudge='+n)}
+function jog(n){go('/move?dir='+(n<0?-1:1)+'&steps='+Math.abs(n))}
 'abcdefghijklmnopqrstuvwxyz'.split('').concat(['space']).forEach(c=>{const b=document.createElement('button');b.textContent=c;b.style.minWidth='38px';b.onclick=()=>go('/letter?c='+(c=='space'?'%20':c));$('abc').appendChild(b)});
 function cell(m){let h='<svg width="74" height="104" viewBox="0 0 74 104">';const xy=[[22,20],[22,52],[22,84],[52,20],[52,52],[52,84]];
 xy.forEach((p,i)=>{const on=m>>i&1;h+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="11" fill="'+(on?'var(--acc)':'none')+'" stroke="'+(on?'var(--acc)':'var(--mute)')+'" stroke-width="2"/><text x="'+p[0]+'" y="'+(p[1]+4)+'" text-anchor="middle" font-size="11" fill="'+(on?'#fff':'var(--mute)')+'">'+(i+1)+'</text>'});return h+'</svg>'}
@@ -331,13 +331,16 @@ void setupWeb() {
     server.send(200, "text/plain", "ok");
   });
   server.on("/cal", [] {
-    if (server.hasArg("nudge")) calOffset += server.arg("nudge").toInt();
+    if (server.hasArg("save")) {   // the cam is where the shown letter should be: remember it
+      if (!homed) { homed = true; position = 0; }
+      char c = shown ? shown : 'a';
+      calOffset = position - lround(calDir * grayToBinary(letterState(c)) * STEPS_PER_REV_REAL / CAM_SLICES);
+    }
     if (server.hasArg("flip")) calDir = -calDir;
     if (server.hasArg("reset")) { calOffset = 0; calDir = 1; }
     saveCal();
     logf("calibration: offset %ld half-steps, direction %+d (saved)", calOffset, calDir);
-    if (!homed) { homed = true; position = 0; }
-    showLetter(shown ? shown : 'a');   // move now, so every press is visible
+    if (!server.hasArg("save")) { if (!homed) { homed = true; position = 0; } showLetter(shown ? shown : 'a'); }
     server.send(200, "text/plain", "ok");
   });
   server.on("/scan", [] { scan(); server.send(200, "text/plain", "ok"); });
