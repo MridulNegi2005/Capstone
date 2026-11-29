@@ -17,7 +17,7 @@
 #include <Wire.h>
 #include "secrets.h"
 
-const int SDA_PIN = 21, SCL_PIN = 22;
+int SDA_PIN = 21, SCL_PIN = 22;   // scan() swaps them if nothing answers (wires crossed inside a closed box)
 // Nav buttons: one leg to the GPIO, the diagonal leg to GND. Pressed reads LOW.
 const int BTN_PIN[3] = {32, 33, 25};
 const char *BTN_NAME[3] = {"Prev", "Select", "Next"};
@@ -79,12 +79,16 @@ void busReset() {
 void scan() {
   stepsLeft = 0; dir = 0;
   mcp = 0;
-  busReset();
-  for (uint8_t a = 0x20; a <= 0x27 && !mcp; a++) {
-    Wire.beginTransmission(a);
-    if (Wire.endTransmission() == 0) mcp = a;
+  for (int pass = 0; pass < 2 && !mcp; pass++) {
+    if (pass) { int t = SDA_PIN; SDA_PIN = SCL_PIN; SCL_PIN = t; }
+    busReset();
+    for (uint8_t a = 0x20; a <= 0x27 && !mcp; a++) {
+      Wire.beginTransmission(a);
+      if (Wire.endTransmission() == 0) mcp = a;
+    }
   }
-  if (!mcp) { logf("scan: NO MCP23017 found (check 5V/GND at the MCP board, SDA/SCL)"); return; }
+  if (!mcp) { logf("scan: NO MCP23017 found on either pin order (check 5V/GND at the MCP board)"); return; }
+  logf("scan: SDA on GPIO%d, SCL on GPIO%d%s", SDA_PIN, SCL_PIN, SDA_PIN == 21 ? "" : " (SWAPPED: the wires are crossed)");
   bool ok = wr(IODIRA, 0x00) && wr(OLATA, 0x00) && wr(IODIRB, 0x7F) && wr(GPPUB, 0x01);
   logf("scan: MCP23017 at 0x%02X %s", mcp, ok ? "configured" : "WRITE FAILED");
   hall = -1;
