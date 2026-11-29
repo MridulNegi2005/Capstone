@@ -230,7 +230,7 @@ input{font:inherit;width:90px;padding:8px;border-radius:8px;border:1px solid var
 <span>us/step <input id="us" type="number" min="700" max="5000" step="100" value="900" onchange="go('/speed?us='+this.value)"></span>
 </div><div style="margin-top:10px"><progress id="pg" max="1" value="0"></progress>
 <div class="k">motor: <b id="ms">idle</b> &middot; position <b id="pos">0</b> half-steps</div></div></div>
-<div class="card"><div class="row" style="justify-content:space-between"><div class="k">Letters (find the magnet first)</div><span class="k" id="hm">not homed</span></div>
+<div class="card"><div class="row" style="justify-content:space-between"><div class="k">Letters (find the magnet first, or Calibrate &rarr; Set this as home)</div><span class="k" id="hm">not homed</span></div>
 <div class="row" style="margin-top:10px;align-items:flex-start;gap:18px">
 <div><div id="cell"></div><div class="k" style="text-align:center;margin-top:6px">should be UP: <b id="sl">-</b></div></div>
 <div style="flex:1;min-width:220px"><div class="row" id="abc" style="gap:5px"></div>
@@ -238,7 +238,7 @@ input{font:inherit;width:90px;padding:8px;border-radius:8px;border:1px solid var
 <div id="wd" class="k" style="margin-top:6px"></div></div></div>
 <details style="margin-top:12px"><summary class="k">Calibrate (if the wrong dots come up)</summary>
 <p style="margin:8px 0">1. Find the magnet. 2. Show <b>a</b> (only dot 1 up). 3. Nudge until only dot 1 is up and sits in the middle of its flat. 4. Show <b>b</b>, <b>c</b>, <b>l</b>: if they are wrong but <b>a</b> is right, press Flip direction. The values are saved.</p>
-<div class="row"><button onclick="cal(-1019)">-1/4 turn</button><button onclick="cal(-64)">-1 slice</button><button onclick="cal(-8)">-8</button><button onclick="cal(8)">+8</button><button onclick="cal(64)">+1 slice</button><button onclick="cal(1019)">+1/4 turn</button><button onclick="go('/cal?flip=1')">Flip direction</button><button onclick="go('/cal?reset=1')">Reset</button></div>
+<div class="row"><button onclick="cal(-1019)">-1/4 turn</button><button onclick="cal(-64)">-1 slice</button><button onclick="cal(-8)">-8</button><button onclick="cal(8)">+8</button><button onclick="cal(64)">+1 slice</button><button onclick="cal(1019)">+1/4 turn</button><button onclick="go('/sethome')">Set this as home (no Hall)</button><button onclick="go('/cal?flip=1')">Flip direction</button><button onclick="go('/cal?reset=1')">Reset</button></div>
 <div class="k" style="margin-top:6px">offset <b id="co">0</b> half-steps &middot; direction <b id="cd">+1</b></div></details></div>
 <div class="card grid">
 <div><div class="k">MCP23017</div><div class="v" id="mcp">-</div></div>
@@ -314,6 +314,11 @@ void setupWeb() {
   });
   server.on("/home", [] { findHome(); server.send(200, "text/plain", "ok"); });
   server.on("/stop", [] { spell = ""; wordIdx = 0; pendingFwd = 0; stopMotor("stopped"); server.send(200, "text/plain", "ok"); });
+  server.on("/sethome", [] {   // no Hall sensor: call where the cam is now home, then calibrate by eye
+    stopMotor("stopped"); position = 0; homed = true; pendingFwd = 0;
+    logf("home: set by hand at the current position");
+    server.send(200, "text/plain", "ok");
+  });
   server.on("/letter", [] {
     String c = server.arg("c"); c.toLowerCase();
     if (c.length()) { spell = ""; wordIdx = 0; showLetter(c[0]); }
