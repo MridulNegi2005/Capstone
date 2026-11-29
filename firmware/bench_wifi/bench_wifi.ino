@@ -15,6 +15,7 @@
 #include <ESPmDNS.h>
 #include <ArduinoOTA.h>
 #include <Wire.h>
+#include <Preferences.h>
 #include "secrets.h"
 
 int SDA_PIN = 21, SCL_PIN = 22;   // scan() swaps them if nothing answers (wires crossed inside a closed box)
@@ -27,6 +28,21 @@ unsigned long btnCount[3];
 bool seekHome = false;
 const uint8_t IODIRA = 0x00, IODIRB = 0x01, GPPUB = 0x0D, GPIOB = 0x13, OLATA = 0x14;
 const uint8_t HALF[8] = {0b0001, 0b0011, 0b0010, 0b0110, 0b0100, 0b1100, 0b1000, 0b1001};
+
+// --- letters: same tables as firmware/braille_cell -------------------------
+const double STEPS_PER_REV_REAL = 4075.7728;   // half-steps per cam turn (gear 63.68395:1)
+const int CAM_SLICES = 64;
+const uint8_t DOT_TO_BIT[7] = {0, 3, 2, 1, 4, 5, 0};   // bit = 5 - cam track of the dot
+const char *LETTER_DOTS[26] = {"1","12","14","145","15","124","1245","125","24","245","13","123","134","1345","135",
+                               "1234","12345","1235","234","2345","136","1236","2456","1346","13456","1356"};
+const long BACKLASH = 40;   // every move ends going forward, the way homing approaches the magnet
+bool homed = false;
+long calOffset = 0;         // half-steps from the magnet edge to the centre of slice 0 (set on the bench)
+int  calDir = 1;            // +1 if slice numbers grow going forward, -1 if not
+long pendingFwd = 0;        // forward steps still to do after a backward overshoot
+String spell; int wordIdx = 0; unsigned long holdMs = 1500, holdStart = 0;
+char shown = 0; int shownDots = 0;
+Preferences prefs;
 
 WebServer server(80);
 uint8_t mcp = 0;
@@ -112,6 +128,45 @@ unsigned long rampUs() {
   return START_US - (START_US - stepUs) * k / RAMP;
 }
 
+int letterState(char c) {
+  if (c == ' ') return 0;
+  if (c < 'a' || c > 'z') return -1;
+  int st = 0;
+  for (const char *p = LETTER_DOTS[c - 'a']; *p; p++) st |= 1 << DOT_TO_BIT[*p - '0'];
+  return st;
+}
+int letterDots(char c) {    // bit k = dot k+1, for the page
+  int m = 0;
+  if (c >= 'a' && c <= 'z') for (const char *p = LETTER_DOTS[c - 'a']; *p; p++) m |= 1 << (*p - '1');
+  return m;
+}
+int grayToBinary(int g) { int b = g; while (g >>= 1) b ^= g; return b; }   // the cam carries gray(i) at slice i
+
+void startMove(int d, long steps);
+void goToSlice(int slice) {
+  double per = STEPS_PER_REV_REAL / CAM_SLICES;
+  long rev = (long)floor((position - calOffset) / STEPS_PER_REV_REAL);
+  long best = position, bestDist = LONG_MAX;
+  for (long k = rev - 1; k <= rev + 1; k++) {
+    long t = calOffset + lround(k * STEPS_PER_REV_REAL + calDir * slice * per);
+    long d = labs(t - position);
+    if (d < bestDist) { bestDist = d; best = t; }
+  }
+  if (best >= position) { pendingFwd = 0; if (best > position) startMove(1, best - position); }
+  else { pendingFwd = BACKLASH; startMove(-1, position - best + BACKLASH); }
+}
+bool showLetter(char c) {
+  if (!homed) { logf("letters: find the magnet first"); return false; }
+  int st = letterState(c);
+  if (st < 0) return false;
+  shown = c; shownDots = letterDots(c);
+  int slice = grayToBinary(st);
+  logf("letter '%c': dots %s, cam slice %d", c == ' ' ? '_' : c, c == ' ' ? "none" : LETTER_DOTS[c - 'a'], slice);
+  goToSlice(slice);
+  return true;
+}
+void saveCal() { prefs.putLong("off", calOffset); prefs.putInt("dir", calDir); }
+
 void startMove(int d, long steps) {
   if (!mcp) { logf("motor: no MCP23017, cannot move"); return; }
   dir = d; stepsLeft = steps; stepsDone = 0;
@@ -175,6 +230,16 @@ input{font:inherit;width:90px;padding:8px;border-radius:8px;border:1px solid var
 <span>us/step <input id="us" type="number" min="700" max="5000" step="100" value="900" onchange="go('/speed?us='+this.value)"></span>
 </div><div style="margin-top:10px"><progress id="pg" max="1" value="0"></progress>
 <div class="k">motor: <b id="ms">idle</b> &middot; position <b id="pos">0</b> half-steps</div></div></div>
+<div class="card"><div class="row" style="justify-content:space-between"><div class="k">Letters (find the magnet first)</div><span class="k" id="hm">not homed</span></div>
+<div class="row" style="margin-top:10px;align-items:flex-start;gap:18px">
+<div><div id="cell"></div><div class="k" style="text-align:center;margin-top:6px">should be UP: <b id="sl">-</b></div></div>
+<div style="flex:1;min-width:220px"><div class="row" id="abc" style="gap:5px"></div>
+<div class="row" style="margin-top:10px"><input id="w" style="width:160px" placeholder="type a word"><span>ms per letter <input id="hold" type="number" value="1500" min="300" step="100"></span><button class="p" onclick="go('/word?w='+encodeURIComponent($('w').value)+'&hold='+$('hold').value)">Spell it</button></div>
+<div id="wd" class="k" style="margin-top:6px"></div></div></div>
+<details style="margin-top:12px"><summary class="k">Calibrate (if the wrong dots come up)</summary>
+<p style="margin:8px 0">1. Find the magnet. 2. Show <b>a</b> (only dot 1 up). 3. Nudge until only dot 1 is up and sits in the middle of its flat. 4. Show <b>b</b>, <b>c</b>, <b>l</b>: if they are wrong but <b>a</b> is right, press Flip direction. The values are saved.</p>
+<div class="row"><button onclick="cal(-1019)">-1/4 turn</button><button onclick="cal(-64)">-1 slice</button><button onclick="cal(-8)">-8</button><button onclick="cal(8)">+8</button><button onclick="cal(64)">+1 slice</button><button onclick="cal(1019)">+1/4 turn</button><button onclick="go('/cal?flip=1')">Flip direction</button><button onclick="go('/cal?reset=1')">Reset</button></div>
+<div class="k" style="margin-top:6px">offset <b id="co">0</b> half-steps &middot; direction <b id="cd">+1</b></div></details></div>
 <div class="card grid">
 <div><div class="k">MCP23017</div><div class="v" id="mcp">-</div></div>
 <div><div class="k">I2C errors / bus resets</div><div class="v" id="ie">0</div></div>
@@ -186,6 +251,10 @@ input{font:inherit;width:90px;padding:8px;border-radius:8px;border:1px solid var
 <div class="card"><div class="k" style="margin-bottom:6px">Log</div><pre id="log"></pre></div>
 </main><script>
 const $=id=>document.getElementById(id);let miss=0;
+function cal(n){go('/cal?nudge='+n)}
+'abcdefghijklmnopqrstuvwxyz'.split('').concat(['space']).forEach(c=>{const b=document.createElement('button');b.textContent=c;b.style.minWidth='38px';b.onclick=()=>go('/letter?c='+(c=='space'?'%20':c));$('abc').appendChild(b)});
+function cell(m){let h='<svg width="74" height="104" viewBox="0 0 74 104">';const xy=[[22,20],[22,52],[22,84],[52,20],[52,52],[52,84]];
+xy.forEach((p,i)=>{const on=m>>i&1;h+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="11" fill="'+(on?'var(--acc)':'none')+'" stroke="'+(on?'var(--acc)':'var(--mute)')+'" stroke-width="2"/><text x="'+p[0]+'" y="'+(p[1]+4)+'" text-anchor="middle" font-size="11" fill="'+(on?'#fff':'var(--mute)')+'">'+(i+1)+'</text>'});return h+'</svg>'}
 function go(u){fetch(u).then(tick)}
 async function tick(){try{const s=await(await fetch('/status',{cache:'no-store'})).json();miss=0;
 $('conn').textContent='live';$('conn').className='k';
@@ -198,7 +267,12 @@ $('hp').textContent=Math.round(s.heap/1024)+' KB';$('pos').textContent=s.positio
 const tot=s.stepsDone+s.stepsLeft;$('pg').max=tot||1;$('pg').value=s.stepsDone;
 for(let i=0;i<3;i++){const b=$('b'+i);b.className='btn'+(s.btn[i]?' on':'');b.innerHTML=['Prev','Select','Next'][i]+'<small>'+(s.btn[i]?'PRESSED':'up')+' &middot; '+s.presses[i]+' presses</small>'}
 $('ms').textContent=s.seek?'finding the magnet':s.moving?('moving '+(s.dir>0?'forward':'back')):'idle';
-if(document.activeElement!==$('us'))$('us').value=s.stepUs;$('log').textContent=s.log.join('\n');
+if(document.activeElement!==$('us'))$('us').value=s.stepUs;
+$('cell').innerHTML=cell(s.dots);let up=[];for(let i=0;i<6;i++)if(s.dots>>i&1)up.push(i+1);
+$('sl').textContent=s.shown?(s.shown+': '+(up.length?up.join(' '):'none')):'-';
+$('hm').textContent=s.homed?'homed':'not homed';$('hm').className='k'+(s.homed?'':' bad');
+$('co').textContent=s.calOff;$('cd').textContent=(s.calDir>0?'+':'')+s.calDir;
+$('wd').textContent=s.word?('spelling "'+s.word+'": '+s.word.slice(0,s.wordIdx)+' | '+s.word.slice(s.wordIdx)):'';$('log').textContent=s.log.join('\n');
 }catch(e){if(++miss>3){$('conn').textContent='OFFLINE (power lost or reset?)';$('conn').className='k bad'}}}
 setInterval(tick,300);tick();
 </script></body></html>)HTML";
@@ -212,6 +286,9 @@ void handleStatus() {
   j += ",\"position\":" + String(position) + ",\"stepUs\":" + String(stepUs);
   j += ",\"reset\":\"" + String(resetText) + "\",\"uptime\":" + String(millis());
   j += ",\"ap\":" + String(apMode ? "true" : "false") + ",\"rssi\":" + String(WiFi.RSSI());
+  j += ",\"homed\":" + String(homed ? "true" : "false") + ",\"shown\":\"" + (shown == ' ' ? String("space") : shown ? String(shown) : String("")) + "\"";
+  j += ",\"dots\":" + String(shownDots) + ",\"calOff\":" + String(calOffset) + ",\"calDir\":" + String(calDir);
+  j += ",\"word\":\"" + spell + "\",\"wordIdx\":" + String(wordIdx);
   j += ",\"seek\":" + String(seekHome ? "true" : "false") + ",\"btn\":[";
   for (int i = 0; i < 3; i++) j += String(i ? "," : "") + (btnDown[i] ? "1" : "0");
   j += "],\"presses\":[";
@@ -236,7 +313,27 @@ void setupWeb() {
     server.send(200, "text/plain", "ok");
   });
   server.on("/home", [] { findHome(); server.send(200, "text/plain", "ok"); });
-  server.on("/stop", [] { stopMotor("stopped"); server.send(200, "text/plain", "ok"); });
+  server.on("/stop", [] { spell = ""; wordIdx = 0; pendingFwd = 0; stopMotor("stopped"); server.send(200, "text/plain", "ok"); });
+  server.on("/letter", [] {
+    String c = server.arg("c"); c.toLowerCase();
+    if (c.length()) { spell = ""; wordIdx = 0; showLetter(c[0]); }
+    server.send(200, "text/plain", "ok");
+  });
+  server.on("/word", [] {
+    spell = server.arg("w"); spell.toLowerCase(); wordIdx = 0; holdStart = 0;
+    holdMs = constrain(server.arg("hold").toInt(), 300, 10000);
+    logf("word: '%s', %lu ms per letter", spell.c_str(), holdMs);
+    server.send(200, "text/plain", "ok");
+  });
+  server.on("/cal", [] {
+    if (server.hasArg("nudge")) calOffset += server.arg("nudge").toInt();
+    if (server.hasArg("flip")) calDir = -calDir;
+    if (server.hasArg("reset")) { calOffset = 0; calDir = 1; }
+    saveCal();
+    logf("calibration: offset %ld half-steps, direction %+d (saved)", calOffset, calDir);
+    if (homed && shown) showLetter(shown);
+    server.send(200, "text/plain", "ok");
+  });
   server.on("/scan", [] { scan(); server.send(200, "text/plain", "ok"); });
   server.on("/speed", [] {
     stepUs = constrain(server.arg("us").toInt(), 700, 5000);
@@ -281,6 +378,9 @@ void setup() {
     default: resetText = "other"; break;
   }
   logf("Braillix WiFi bench test, last reset: %s", resetText);
+  prefs.begin("bench", false);
+  calOffset = prefs.getLong("off", 0);
+  calDir = prefs.getInt("dir", 1);
   Wire.begin(SDA_PIN, SCL_PIN, 100000);
   Wire.setTimeOut(20);
   for (int i = 0; i < 3; i++) pinMode(BTN_PIN[i], INPUT_PULLUP);
@@ -293,13 +393,19 @@ void loop() {
   ArduinoOTA.handle();
   server.handleClient();
   pollButtons();
+  if (dir == 0 && wordIdx < (int)spell.length() && millis() - holdStart >= holdMs) {
+    if (!showLetter(spell[wordIdx++])) holdStart = millis();
+  }
 
   if (dir != 0 && micros() - lastStep >= rampUs()) {
     lastStep = micros();
     phase = (phase + dir + 8) % 8;
     if (!wr(OLATA, HALF[phase]) && !(recover() && wr(OLATA, HALF[phase]))) { stopMotor("I2C write FAILED"); return; }
     position += dir; stepsDone++;
-    if (--stepsLeft <= 0) stopMotor(seekHome ? "home NOT found in 1.25 turns" : "done");
+    if (--stepsLeft <= 0) {
+      if (pendingFwd > 0) { dir = 1; stepsLeft = pendingFwd; stepsDone = 0; pendingFwd = 0; }
+      else { stopMotor(seekHome ? "home NOT found in 1.25 turns" : "done"); holdStart = millis(); }
+    }
   }
 
   if (mcp && millis() - lastHallPoll >= 10) {
@@ -315,7 +421,7 @@ void loop() {
         if (hall != -1) hallChanges++;
         hall = h;
         logf("hall: %s (position %ld)", h ? "no magnet" : "MAGNET DETECTED", position);
-        if (seekHome && edge) { stopMotor("home found"); position = 0; logf("home: position set to 0"); }
+        if (seekHome && edge) { stopMotor("home found"); position = 0; homed = true; pendingFwd = 0; logf("home: position set to 0"); }
       }
     }
   }
