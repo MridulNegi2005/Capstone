@@ -208,6 +208,9 @@ lock_x   = [shelf_x, 20.3];                // wedge top; it clears the column pi
 lock_top = base_under + 0.1;               // 0.1 squeeze when the base plate is screwed down
 lock_wedges = false;                       // 2026-11-30: the top frame locks the shelves and carries the Hall sensor
 car_cham = 1.0;
+scr_clear = 1.8;                           // M1.6 clearance; the ear plate's 1.5 holes take the thread
+scr_head  = 3.4;                           // M1.6 pan head 3.0 + 0.4
+scr_cbore = 0.8;                           // leaves 1.0 of carrier under the head: 1.0 + 2.0 plate = M1.6 x 3
 module yoke_side(bend = 0) {
     sh = -bend;                            // carrier offset in x; the arms lean between it and the shelf
     difference() {
@@ -232,6 +235,13 @@ module yoke_side(bend = 0) {
         for (sy = [-1, 1]) translate([col_xy[0], sy * col_xy[1], rail_z - 1]) cylinder(d = col_hole, h = rail_t + 5, $fn = 32);
         translate([sh, 0, 0]) {
             translate([frame_x[0] - 1, -tail_win[0], dock_center_z - tail_win[1]]) cube([5, 2 * tail_win[0], 2 * tail_win[1]]);
+            // M1.6 x 3 screw from the back through the carrier into each ear hole. The head sits in a
+            // counterbore so it clears the columns when the arms bend in; the tip stops flush with the
+            // ear plate front, so nothing drags in the groove.
+            for (sy = [-1, 1]) translate([0, sy * pogo_hole_pitch / 2, dock_center_z]) rotate([0, 90, 0]) {
+                translate([0, 0, frame_x[0] - 1]) cylinder(d = scr_clear, h = 5, $fn = 24);
+                translate([0, 0, frame_x[0] - 1]) cylinder(d = scr_head, h = 1 + scr_cbore, $fn = 32);
+            }
             for (sz = [-1, 1]) translate([frame_x[1] - 0.4, -car_y - 1, dock_center_z + sz * (pogo_flange_w / 2 + 0.05) - 0.25]) cube([1, 2 * car_y + 2, 0.5]);
         }
     }
