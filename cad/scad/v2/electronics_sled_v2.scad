@@ -72,8 +72,8 @@ rail_y   = [8.5, 11.8];                    // 3.3 wide (was 2.0); ULN parts star
 arm_x    = [27.8, 29.6];                   // spring arms 1.8 thick (was 1.2): about 1.4 % strain at the 1.9 mm bend
 pad_x    = [29.6, 30.0];                   // pushes the connector ear plate into its pocket
 car_z    = [11.0, 19.5];                   // 2.0 bar under the tail window, 1.5 over it
-car_y    = 14.0;
-body_win = [10.2, 2.2];                    // the connector body behind the ear plate (20 x 4) keys into this window, half sizes
+car_y    = 13.5;                           // 27.0 wide: the box groove is 27.6 (28.0 had to be cut to go in)
+tail_win = [6.5, 2.0];                     // pin tails only (10.16 across); the 20 mm magnet boss must NOT fit, so it cannot go in backwards
 
 $fn = 40;
 
@@ -192,10 +192,12 @@ module electronics_sled_v2() {
 //     yoke bends the arms 0.7 and holds the connector hard in its pocket (about 4 N a side).
 //   * The top is LOCKED. A wedge on each shelf meets the base plate underside, so a push
 //     on the connector bends the arms instead of tipping the piece on the column tops.
-//   * A SEAT. The connector body (20 x 4, magnets and pins) stands out behind the ear
-//     plate. It keys into a 20.4 x 4.4 window in the carrier, so the ears lie flat on the
-//     carrier ends and the connector cannot slide. One drop of glue on each ear holds it.
+//   * A SEAT. The back of the ear plate is flat; the magnet boss is on the FRONT. The plate
+//     is glued flat on the carrier's OUTER face, boss pointing at the wall. Two engraved
+//     lines on that face mark the plate's top and bottom edges; the wall pocket centres it.
+//     The window behind takes only the pin tails, so the boss cannot go in the wrong way.
 //   * A chamfer on the carrier bottom edge, the end that meets the box rim first.
+groove_w_box = pogo_pocket_l + 0.2;      // outer_box_v2 groove_l, 27.6
 preload  = 1.1;                            // free outer face 31.1; seated it rests on the wall face at 30.0 (0.4 of it goes in the pin hole slack)
 frame_x  = [30.0 + preload - 1.8, 30.0 + preload];   // arms and carrier, 1.8 thick (was 1.5)
 arm_w    = [7.0, 13.0];                    // arm span in y, each side
@@ -228,7 +230,8 @@ module yoke_side(bend = 0) {
         }
         for (sy = [-1, 1]) translate([col_xy[0], sy * col_xy[1], rail_z - 1]) cylinder(d = col_hole, h = rail_t + 5, $fn = 32);
         translate([sh, 0, 0]) {
-            translate([frame_x[0] - 1, -body_win[0], dock_center_z - body_win[1]]) cube([5, 2 * body_win[0], 2 * body_win[1]]);
+            translate([frame_x[0] - 1, -tail_win[0], dock_center_z - tail_win[1]]) cube([5, 2 * tail_win[0], 2 * tail_win[1]]);
+            for (sz = [-1, 1]) translate([frame_x[1] - 0.4, -car_y - 1, dock_center_z + sz * (pogo_flange_w / 2 + 0.05) - 0.25]) cube([1, 2 * car_y + 2, 0.5]);
         }
     }
 }
@@ -251,14 +254,14 @@ module mcp_v2() translate([0, can_c[1] - mcp[1] / 2 - seat_z, mcp_z0 + mcp_y + p
 module pogo_seated(sx) mirror([sx < 0 ? 1 : 0, 0, 0]) translate([0, 0, dock_center_z]) {
     translate([pad_x[1], -pogo_flange_l / 2, -pogo_flange_w / 2]) cube([pogo_flange_t, pogo_flange_l, pogo_flange_w]);
     translate([pad_x[1] + pogo_flange_t, -pogo_boss_l / 2, -pogo_boss_w / 2]) cube([pogo_boss_t, pogo_boss_l, pogo_boss_w]);
-    translate([pad_x[1] - 2, -pogo_boss_l / 2, -pogo_boss_w / 2]) cube([2.01, pogo_boss_l, pogo_boss_w]);   // body behind the ear plate, depth GUESSED
     translate([pad_x[1] - 4, -5.5, -0.5]) cube([4, 11, 1]);
 }
 
 assert(rail_z + rail_t < hall_keep_z, "yoke shelf reaches the base plate zone");
 assert(col_xy[0] + col_w / 2 < frame_x[0] - yoke_slide_bend - 0.5, "spring arm hits a column when bent in");
 assert(lock_x[1] + lock_top - (rail_z + pin_h) < col_xy[0] - col_pin / 2 - 0.1, "lock wedge sits on the column pin top");
-assert(body_win[0] > pogo_boss_l / 2 && body_win[1] > pogo_boss_w / 2, "connector body does not fit the carrier window");
+assert(tail_win[0] < pogo_boss_l / 2, "the magnet boss would fit the tail window and go in backwards");
+assert(2 * car_y < groove_w_box - 0.4, "carrier wider than the box groove");
 assert(1.5 * (frame_x[1] - frame_x[0]) * yoke_slide_bend / pow(rail_z - car_z[1], 2) < 0.03, "spring arm strain over 3 % in the groove");
 assert(uln_z0 + uln[1] < hall_keep_z, "ULN2003 reaches the Hall retainer");
 assert(mcp_z0 + pcb_t + 5.54 < mot_seat, "MCP parts touch the motor can");
