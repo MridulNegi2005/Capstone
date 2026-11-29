@@ -25,7 +25,9 @@ lip_hole   = 4.4;                  // plunger 3.5
 mid_half   = rail_in_x - 0.3;      // the lip part stays inside the rails
 body_back  = bar_y0 + sw_body_d + 0.1;
 leg_slot   = [sw_leg_x - 0.8, sw_leg_x + 0.8];   // legs at +-3.25 (0.7 thick) plus solder
-keep_fit   = 0.15;                 // keeper stick to slot, per side
+keep_fit   = 0.40;                 // keeper stick to slot, per side. 0.15 jammed: the strip hole prints sideways and sags
+keep_cham  = 0.8;                  // lead-in on the stick's bottom end and on the strip hole
+back_rib   = 1.6;                  // extra wall behind each switch, between its leg slots (1.6 + 1.6 = 3.2)
 keep_proud = 0.2;                  // stick top above the bar top; the lid is 0.3 above the bar
 
 bar_h = bar_top_z - pod_floor;
@@ -39,12 +41,19 @@ module switch_bar() {
         union() {
             translate([-bar_half, bar_y0, pod_floor]) cube([2 * bar_half, bar_y1 - bar_y0, bar_h]);
             translate([-mid_half, bar_y0 - lip_t, pod_floor]) cube([2 * mid_half, lip_t + 0.01, bar_h]);
+            // rib behind each switch: the part of the back wall that takes the press, doubled.
+            // It stays inside the leg slots and inside the rails, so the shell does not change.
+            for (nx = nav_x_positions) translate([nx - leg_slot[0] + 0.1, bar_y1 - 0.01, pod_floor])
+                cube([2 * (leg_slot[0] - 0.1), back_rib + 0.01, win_z0 - pod_floor]);
         }
         for (nx = nav_x_positions) {
             z0 = nav_z - sw_body / 2;
             // body slot up to the window, closed at the back; above the window a hole for the keeper stick
             translate([nx - sw_body / 2, bar_y0 - 0.01, z0]) cube([sw_body, body_back - bar_y0 + 0.01, win_z0 - z0 + 0.01]);
             translate([nx - sw_body / 2, bar_y0 - 0.01, win_z1 - 0.01]) cube([sw_body, body_back - bar_y0 + 0.01, bar_top_z - win_z1 + 1]);
+            // lead-in at the top of the keeper hole
+            translate([nx, (bar_y0 + body_back) / 2, bar_top_z - keep_cham]) linear_extrude(keep_cham + 0.01, scale = [(sw_body + 2 * keep_cham) / sw_body, (body_back - bar_y0 + 2 * keep_cham) / (body_back - bar_y0)])
+                square([sw_body, body_back - bar_y0], center = true);
             // plunger slot through the front lip, open to the top
             translate([nx, bar_y0 + 0.01, nav_z]) rotate([90, 0, 0]) cylinder(d = lip_hole, h = lip_t + 1, $fn = 40);
             translate([nx - lip_hole / 2, bar_y0 - lip_t - 1, nav_z]) cube([lip_hole, lip_t + 1.02, win_z0 - nav_z + 0.01]);
@@ -59,8 +68,13 @@ module switch_bar() {
 
 // keeper stick: sits on the switch, the lid sits on it
 keep_h = bar_top_z + keep_proud - sw_top - 0.15;
-module keeper(nx) translate([nx - sw_body / 2 + keep_fit, bar_y0 + keep_fit, sw_top + 0.15])
-    cube([sw_body - 2 * keep_fit, body_back - bar_y0 - 2 * keep_fit, keep_h]);
+keep_sz = [sw_body - 2 * keep_fit, body_back - bar_y0 - 2 * keep_fit];
+// the stick, bottom end chamfered so it finds the hole and slides past the window edge
+module keeper_shape() hull() {
+    translate([keep_cham, keep_cham, 0]) cube([keep_sz[0] - 2 * keep_cham, keep_sz[1] - 2 * keep_cham, 0.01]);
+    translate([0, 0, keep_cham]) cube([keep_sz[0], keep_sz[1], keep_h - keep_cham]);
+}
+module keeper(nx) translate([nx - keep_sz[0] / 2, bar_y0 + keep_fit, sw_top + 0.15]) keeper_shape();
 
 // a 6x6x5 tactile switch seated in the bar, for checks
 module switch_seated(nx) {
@@ -72,8 +86,8 @@ module switch_seated(nx) {
 module switch_bar_print() {
     translate([0, 0, -(bar_y0 - lip_t)]) rotate([90, 0, 0]) switch_bar();
     // the three keeper sticks lie flat beside the bar
-    for (i = [0:2]) translate([-12 + i * 9, -bar_top_z - 4 - keep_h, 0])
-        cube([sw_body - 2 * keep_fit, keep_h, body_back - bar_y0 - 2 * keep_fit]);
+    // the three keeper sticks lie on their side beside the bar, chamfered end toward -Y
+    for (i = [0:2]) translate([-12 + i * 9, -bar_top_z - 4, 0]) rotate([90, 0, 0]) keeper_shape();
 }
 
 assert(nav_plunger_gap + sw_plunger - lip_t > 0.6, "bar front too close to the button flanges");
