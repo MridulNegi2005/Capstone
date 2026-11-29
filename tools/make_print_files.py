@@ -45,7 +45,8 @@ ALL = {n: [PETG / f"{p}.stl" for p in parts] for n, parts in PROJECTS.items()}
 ALL |= {"0_first_layer_test": [CAL / "first_layer_test.stl"], "0_test_cube": [CAL / "test_cube.stl"], "0b_foot_fit": [CAL / "foot_fit.stl"]}
 V2 = R / "cad/stl/v2"   # box v2 design, not on the order yet
 ALL |= {"v2_1_box": [V2 / "outer_box_v2.stl"], "v2_2_sled": [V2 / "electronics_sled_v2.stl"],
-        "v2_3_pogo_yoke": [V2 / "pogo_yoke_v2.stl"]}
+        "v2_3_pogo_yoke": [V2 / "pogo_yoke_v2.stl"],
+        "v2_3a_pogo_yoke_one_side": [V2 / "pogo_yoke_v2_one.stl"]}
 ONLY = set(sys.argv[1:])
 GC.mkdir(exist_ok=True)
 for name, stls in ALL.items():

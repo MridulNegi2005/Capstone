@@ -4,4 +4,5 @@
 no_print = true;
 include <electronics_sled_v2.scad>
 
-print_yoke_v2();
+n = 2;   // -D n=1 for one side
+print_yoke_v2(n);
