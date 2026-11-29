@@ -156,7 +156,7 @@ void goToSlice(int slice) {
   else { pendingFwd = BACKLASH; startMove(-1, position - best + BACKLASH); }
 }
 bool showLetter(char c) {
-  if (!homed) { logf("letters: find the magnet first"); return false; }
+  if (!homed) { homed = true; position = 0; logf("home: not found yet, so the current position is home"); }
   int st = letterState(c);
   if (st < 0) return false;
   shown = c; shownDots = letterDots(c);
@@ -336,7 +336,8 @@ void setupWeb() {
     if (server.hasArg("reset")) { calOffset = 0; calDir = 1; }
     saveCal();
     logf("calibration: offset %ld half-steps, direction %+d (saved)", calOffset, calDir);
-    if (homed && shown) showLetter(shown);
+    if (!homed) { homed = true; position = 0; }
+    showLetter(shown ? shown : 'a');   // move now, so every press is visible
     server.send(200, "text/plain", "ok");
   });
   server.on("/scan", [] { scan(); server.send(200, "text/plain", "ok"); });
