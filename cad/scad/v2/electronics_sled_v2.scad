@@ -73,7 +73,7 @@ arm_x    = [27.8, 29.6];                   // spring arms 1.8 thick (was 1.2): a
 pad_x    = [29.6, 30.0];                   // pushes the connector ear plate into its pocket
 car_z    = [11.0, 19.5];                   // 2.0 bar under the tail window, 1.5 over it
 car_y    = 14.0;
-tail_win = [7.0, 2.5];                     // pin tails 10.16 across, plus solder, half sizes
+body_win = [10.2, 2.2];                    // the connector body behind the ear plate (20 x 4) keys into this window, half sizes
 
 $fn = 40;
 
@@ -192,19 +192,18 @@ module electronics_sled_v2() {
 //     yoke bends the arms 0.7 and holds the connector hard in its pocket (about 4 N a side).
 //   * The top is LOCKED. A wedge on each shelf meets the base plate underside, so a push
 //     on the connector bends the arms instead of tipping the piece on the column tops.
-//   * A SEAT. The connector ear plate is glued flat on the carrier. Two holes on the
-//     screw-hole pitch take a 1.75 filament pin each, which lines the plate up; the tail
-//     window clears the pin tails and the solder.
+//   * A SEAT. The connector body (20 x 4, magnets and pins) stands out behind the ear
+//     plate. It keys into a 20.4 x 4.4 window in the carrier, so the ears lie flat on the
+//     carrier ends and the connector cannot slide. One drop of glue on each ear holds it.
 //   * A chamfer on the carrier bottom edge, the end that meets the box rim first.
-preload  = 0.7;                            // free outer face 30.7; seated it rests on the wall face at 30.0
-frame_x  = [30.7 - 1.8, 30.7];             // arms and carrier, 1.8 thick (was 1.5)
+preload  = 1.1;                            // free outer face 31.1; seated it rests on the wall face at 30.0 (0.4 of it goes in the pin hole slack)
+frame_x  = [30.0 + preload - 1.8, 30.0 + preload];   // arms and carrier, 1.8 thick (was 1.5)
 arm_w    = [7.0, 13.0];                    // arm span in y, each side
 shelf_x  = 19.0;                           // shelf strip inner end
 shelf_y  = [6.5, 13.0];
-col_hole = col_pin + 0.3;                  // 2.7 (was 2.8)
+col_hole = col_pin + 0.8;                  // 3.2: the 2.7 hole would not go over the printed column pins
 lock_x   = [shelf_x, 20.3];                // wedge top; it clears the column pin hole
 lock_top = base_under + 0.1;               // 0.1 squeeze when the base plate is screwed down
-seat_hole = 1.9;                           // 1.75 filament pin
 car_cham = 1.0;
 module yoke_side(bend = 0) {
     sh = -bend;                            // carrier offset in x; the arms lean between it and the shelf
@@ -229,16 +228,12 @@ module yoke_side(bend = 0) {
         }
         for (sy = [-1, 1]) translate([col_xy[0], sy * col_xy[1], rail_z - 1]) cylinder(d = col_hole, h = rail_t + 5, $fn = 32);
         translate([sh, 0, 0]) {
-            translate([frame_x[0] - 1, -tail_win[0], dock_center_z - tail_win[1]]) cube([5, 2 * tail_win[0], 2 * tail_win[1]]);
-            for (sy = [-1, 1]) translate([frame_x[0] - 0.01, sy * pogo_hole_pitch / 2, dock_center_z]) rotate([0, 90, 0]) {
-                cylinder(d = seat_hole, h = 5, $fn = 24);
-                cylinder(d1 = seat_hole + 1.2, d2 = seat_hole, h = 0.6, $fn = 24);   // lead-in at the back for the pin
-            }
+            translate([frame_x[0] - 1, -body_win[0], dock_center_z - body_win[1]]) cube([5, 2 * body_win[0], 2 * body_win[1]]);
         }
     }
 }
-yoke_seat_bend  = frame_x[1] - pad_x[1];                         // 0.7: the carrier rests on the wall face round the pocket
-yoke_slide_bend = yoke_seat_bend + pogo_flange_t + pogo_boss_t - pogo_pocket_d;   // 2.6: boss face back to the groove floor
+yoke_seat_bend  = frame_x[1] - pad_x[1];                         // 1.1: the carrier rests on the wall face round the pocket
+yoke_slide_bend = yoke_seat_bend + pogo_flange_t + pogo_boss_t - pogo_pocket_d;   // 3.0: boss face back to the groove floor
 
 module pogo_yoke_v2(bend = yoke_seat_bend) for (sx = [-1, 1]) mirror([sx < 0 ? 1 : 0, 0, 0]) yoke_side(bend);
 
@@ -256,12 +251,14 @@ module mcp_v2() translate([0, can_c[1] - mcp[1] / 2 - seat_z, mcp_z0 + mcp_y + p
 module pogo_seated(sx) mirror([sx < 0 ? 1 : 0, 0, 0]) translate([0, 0, dock_center_z]) {
     translate([pad_x[1], -pogo_flange_l / 2, -pogo_flange_w / 2]) cube([pogo_flange_t, pogo_flange_l, pogo_flange_w]);
     translate([pad_x[1] + pogo_flange_t, -pogo_boss_l / 2, -pogo_boss_w / 2]) cube([pogo_boss_t, pogo_boss_l, pogo_boss_w]);
+    translate([pad_x[1] - 2, -pogo_boss_l / 2, -pogo_boss_w / 2]) cube([2.01, pogo_boss_l, pogo_boss_w]);   // body behind the ear plate, depth GUESSED
     translate([pad_x[1] - 4, -5.5, -0.5]) cube([4, 11, 1]);
 }
 
 assert(rail_z + rail_t < hall_keep_z, "yoke shelf reaches the base plate zone");
 assert(col_xy[0] + col_w / 2 < frame_x[0] - yoke_slide_bend - 0.5, "spring arm hits a column when bent in");
 assert(lock_x[1] + lock_top - (rail_z + pin_h) < col_xy[0] - col_pin / 2 - 0.1, "lock wedge sits on the column pin top");
+assert(body_win[0] > pogo_boss_l / 2 && body_win[1] > pogo_boss_w / 2, "connector body does not fit the carrier window");
 assert(1.5 * (frame_x[1] - frame_x[0]) * yoke_slide_bend / pow(rail_z - car_z[1], 2) < 0.03, "spring arm strain over 3 % in the groove");
 assert(uln_z0 + uln[1] < hall_keep_z, "ULN2003 reaches the Hall retainer");
 assert(mcp_z0 + pcb_t + 5.54 < mot_seat, "MCP parts touch the motor can");
