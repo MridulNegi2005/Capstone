@@ -93,7 +93,7 @@ foot_fit_across = 0.45;   // per side, across the arm: the wall slot does that j
 foot_lead       = 0.4;    // 45 degree chamfer at the entry (floor top): the foot finds the hole by itself
 // The wall tops are the PRINTED BOTTOM, and the first layers squash wide: the fit test strip
 // would not take the foot from that side. Every opening there gets a 45 degree chamfer.
-bed_chamfer = 0.4;
+bed_chamfer = 0.55;   // fit strip v4 2026-11-30: 0.55 took the foot every time, 0.40 stuck now and then
 // Cuts a 45 degree chamfer: the convex 2D child is w wider per side at the face z and back to its
 // own size w further in (s = -1: the material is below z, s = +1: above). Built as a minkowski sum
 // with an 11-sided cone, turned 2.3 degrees, so its corner lines never fall on the hole's own
