@@ -8,6 +8,12 @@ include <mech_layout.scad>
 ridge_len = 2.6;     // across the beam; the beam is link_thickness wide
 ridge_w   = 1.2;     // along the beam
 ridge_r   = 0.6;     // rounded contact edge
+// 2026-11-30: the ridges slid off the beams. The beam is 1.0 wide and ends 0.4 past the ridge
+// centre, and the sheet could shift 0.35 on its screws. Three changes:
+ridge_along = 1.6;   // ridge length along the beam (was ridge_w 1.2): still on the beam after a 0.5 shift outward
+saddle_w    = link_thickness + 0.3;   // groove in the ridge underside that straddles the beam and centres it
+saddle_d    = 0.2;
+sheet_hole  = 2.8;   // M2.5 screw (was 3.2): the sheet cannot drift on its screws
 mark_d    = 1.6;     // orientation dot, engraved in the top face at the -X,+Y corner (same corner as the comb dot)
 mark_h    = 0.4;
 mark_xy   = [-base_length / 2 + 3.5, base_width / 2 - 3.5];
@@ -27,7 +33,7 @@ module frame2d() {
         offset(r = 2) offset(delta = -2) square([base_length, base_width], center = true);
         circle(r = 5.0, $fn = 64);                                    // the dot cluster
         for (sx = [-1, 1], sy = [-1, 1])
-            translate([sx * standoff_x, sy * standoff_y]) circle(d = 3.2, $fn = 32);   // M2.5 clearance, same as the top plate
+            translate([sx * standoff_x, sy * standoff_y]) circle(d = sheet_hole, $fn = 32);
         for (d = [1:6]) slot2d(d);
     }
 }
@@ -38,11 +44,14 @@ module ridge(d) {
     z_bot = beam_top_z - finger_preload;
     translate([t[0], t[1], 0])
         rotate([0, 0, atan2(a[1], a[0])])          // local x = along the beam
-            hull() {
-                translate([-ridge_w / 2, -ridge_len / 2, z_top - 0.01])
-                    cube([ridge_w, ridge_len, 0.02]);
-                translate([0, 0, z_bot + ridge_r])
-                    rotate([90, 0, 0]) cylinder(r = ridge_r, h = ridge_len, center = true, $fn = 24);
+            difference() {
+                hull() {
+                    translate([-ridge_along / 2, -ridge_len / 2, z_top - 0.01])
+                        cube([ridge_along, ridge_len, 0.02]);
+                    for (sx = [-1, 1]) translate([sx * (ridge_along / 2 - ridge_r), 0, z_bot + ridge_r])
+                        rotate([90, 0, 0]) cylinder(r = ridge_r, h = ridge_len, center = true, $fn = 24);
+                }
+                translate([-ridge_along, -saddle_w / 2, z_bot - 1]) cube([2 * ridge_along, saddle_w, 1 + saddle_d]);
             }
 }
 
