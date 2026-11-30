@@ -84,10 +84,7 @@ module arm_plan(d)  hull() projection() intersection() { arm_asm(d); translate([
 // d 2.6 prints ~2.4 in PETG; the grown resin foot is ~1.6 x 1.3, 2.05 across its corner.
 // The hole stops at the floor top, so it never notches the slot walls.
 foot_hole_d = 2.6;
-module foot_pocket2d(d) union() {
-    translate(foot_pos(d)) circle(d = foot_hole_d);
-    offset(delta = petg_fit + 0.05) foot_plan(d);
-}
+module foot_pocket2d(d) offset(delta = petg_fit + 0.05) foot_plan(d);   // the round hole is cut separately, full height
 module foot_plan(d) hull() projection() intersection() { arm_asm(d); translate([-50,-50,-5]) cube([100,100,floor_z + 5.001]); }
 
 module orientation_dot() {
@@ -117,6 +114,8 @@ module linkage_comb() {
             orientation_dot();
         }
         for (d = [1:6]) translate([0, 0, rest_z - 1]) linear_extrude(floor_z - rest_z + 1.01) foot_pocket2d(d);
+        // 2026-11-30: the round hole runs the full height, so it is a clean circle seen from above too
+        for (d = [1:6]) translate([0, 0, rest_z - 1]) linear_extrude(comb_h + 2) translate(foot_pos(d)) circle(d = foot_hole_d);
         for (sx = [-1, 1], sy = [-1, 1]) {
             translate([sx * peg_xy, sy * peg_xy, rest_z - 0.1]) cylinder(d = peg_d, h = comb_h + 1);
             translate([sx * standoff_x, sy * standoff_y, rest_z - 0.1]) cylinder(d = standoff_d + standoff_fit, h = comb_h + 1);
