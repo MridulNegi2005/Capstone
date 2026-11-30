@@ -150,4 +150,4 @@ assert(scallop_gap > 1.0,
 
 // assembled orientation for the checks; -D flip=true for the print file (upside down, wall tops on the bed)
 flip = false;
-if (flip) translate([0, 0, wall_top]) rotate([180, 0, 0]) linkage_comb(); else linkage_comb();
+if (is_undef(no_print)) { if (flip) translate([0, 0, wall_top]) rotate([180, 0, 0]) linkage_comb(); else linkage_comb(); }

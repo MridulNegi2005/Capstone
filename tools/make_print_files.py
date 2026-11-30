@@ -42,7 +42,7 @@ def slice_to(stls, dst):
     print(f"gcode {dst.name}: {t}, skirt {';TYPE:Skirt' in g}, auto level {'G29' in g}")
 
 ALL = {n: [PETG / f"{p}.stl" for p in parts] for n, parts in PROJECTS.items()}
-ALL |= {"0_first_layer_test": [CAL / "first_layer_test.stl"], "0_test_cube": [CAL / "test_cube.stl"], "0b_foot_fit": [CAL / "foot_fit.stl"]}
+ALL |= {"0_first_layer_test": [CAL / "first_layer_test.stl"], "0_test_cube": [CAL / "test_cube.stl"], "0b_foot_fit": [CAL / "foot_fit.stl"], "0c_foot_fit_v3": [CAL / "foot_fit_v3.stl"]}
 V2 = R / "cad/stl/v2"   # box v2 design, not on the order yet
 ALL |= {"v2_1_box": [V2 / "outer_box_v2.stl"], "v2_2_sled": [V2 / "electronics_sled_v2.stl"],
         "v2_3_pogo_yoke": [V2 / "pogo_yoke_v2.stl"],
