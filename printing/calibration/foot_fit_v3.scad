@@ -1,7 +1,7 @@
 // Foot-fit test for comb v3, 2026-11-30. One block = the comb's own wall + floor round the
 // dot-6 foot, cut from linkage_comb.scad, printed UPSIDE DOWN like the comb so the foot hole is
 // in the last layers. Built six times with -D foot_fit_along and -D marks (engraved dots = variant).
-// The six blocks are joined by a 2 x 1.6 bar along the back (the slots open at the front): joined in the build step.
+// The six blocks are fused side by side (8.8 mm pitch, 0.2 overlap) in the build step: one solid strip.
 // Push the dot-6 arm's foot in from the wall side; the arm hangs out over the edge.
 no_print = true;
 include <../../cad/scad/linkage_comb.scad>
