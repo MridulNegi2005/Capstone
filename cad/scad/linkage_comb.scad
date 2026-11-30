@@ -88,9 +88,13 @@ foot_hole_d = 2.6;   // kept for the record; no longer cut
 // arm tipped like a seesaw: the dot end moves 2-3x what the foot slides, more than the 0.5 lift.
 // The holes printed small because they were the first layers. The comb now prints UPSIDE DOWN,
 // so the floor (and these holes) are the last layers and print true.
-foot_fit_along  = 0.20;   // per side, along the arm: locates it
+foot_fit_along  = 0.10;   // per side, along the arm: locates it. Fit strip 2026-11-30: the foot slid in all six (0.10-0.35) from the hole side
 foot_fit_across = 0.45;   // per side, across the arm: the wall slot does that job
 foot_lead       = 0.4;    // wider step at the entry (floor top), 0.4 deep
+// The wall tops are the PRINTED BOTTOM, and the first layers squash wide: the fit test strip
+// would not take the foot from that side. Every opening is cut 0.25 wider per side there.
+bed_flare   = 0.25;
+bed_flare_h = 0.6;        // 3 layers
 function arm_dir2(d) = let(v = dot_pos(d) - foot_pos(d)) v / norm(v);
 module foot_pocket2d(d, grow = 0) let(a = arm_dir2(d), n = [-a[1], a[0]] * (foot_fit_across - foot_fit_along))
     hull() for (k = [-1, 1]) translate(n * k) offset(delta = foot_fit_along + grow) foot_plan(d);
@@ -122,6 +126,14 @@ module linkage_comb() {
             translate([0, 0, floor_z]) linear_extrude(wall_top - floor_z) walls2d();
         }
         orientation_dot();
+        // first-layer flare on every opening of the bed face (the wall tops)
+        translate([0, 0, wall_top - bed_flare_h]) linear_extrude(bed_flare_h + 0.01) {
+            for (d = [1:6]) offset(delta = petg_fit + bed_flare) arm_plan(d);
+            for (sx = [-1, 1], sy = [-1, 1]) {
+                translate([sx * peg_xy, sy * peg_xy]) circle(d = head_d + 2 * bed_flare);
+                translate([sx * standoff_x, sy * standoff_y]) circle(d = standoff_d + standoff_fit + 2 * bed_flare);
+            }
+        }
         for (d = [1:6]) translate([0, 0, rest_z - 1]) linear_extrude(floor_z - rest_z + 1.01) foot_pocket2d(d);
         for (d = [1:6]) translate([0, 0, floor_z - foot_lead]) linear_extrude(foot_lead + 0.01) foot_pocket2d(d, 0.2);
         for (sx = [-1, 1], sy = [-1, 1]) {
