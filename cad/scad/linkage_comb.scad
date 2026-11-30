@@ -83,13 +83,22 @@ module arm_plan(d)  hull() projection() intersection() { arm_asm(d); translate([
 // above already holds it sideways and along its length, and the resin tile holds it from above.
 // d 2.6 prints ~2.4 in PETG; the grown resin foot is ~1.6 x 1.3, 2.05 across its corner.
 // The hole stops at the floor top, so it never notches the slot walls.
-foot_hole_d = 2.6;
-module foot_pocket2d(d) offset(delta = petg_fit + 0.05) foot_plan(d);   // the round hole is cut separately, full height
+foot_hole_d = 2.6;   // kept for the record; no longer cut
+// 2026-11-30, v3: the foot LOCATES THE ARM ALONG ITS LENGTH again. With 0.6 of play there the
+// arm tipped like a seesaw: the dot end moves 2-3x what the foot slides, more than the 0.5 lift.
+// The holes printed small because they were the first layers. The comb now prints UPSIDE DOWN,
+// so the floor (and these holes) are the last layers and print true.
+foot_fit_along  = 0.20;   // per side, along the arm: locates it
+foot_fit_across = 0.45;   // per side, across the arm: the wall slot does that job
+foot_lead       = 0.4;    // wider step at the entry (floor top), 0.4 deep
+function arm_dir2(d) = let(v = dot_pos(d) - foot_pos(d)) v / norm(v);
+module foot_pocket2d(d, grow = 0) let(a = arm_dir2(d), n = [-a[1], a[0]] * (foot_fit_across - foot_fit_along))
+    hull() for (k = [-1, 1]) translate(n * k) offset(delta = foot_fit_along + grow) foot_plan(d);
 module foot_plan(d) hull() projection() intersection() { arm_asm(d); translate([-50,-50,-5]) cube([100,100,floor_z + 5.001]); }
 
-module orientation_dot() {
-    translate([-comb_side/2 + mark_pos, comb_side/2 - 1.5, wall_top - 0.01])
-        cylinder(d = mark_d, h = mark_h);
+module orientation_dot() {   // engraved in the wall top, which is the printed bottom
+    translate([-comb_side/2 + mark_pos, comb_side/2 - 1.5, wall_top - mark_h])
+        cylinder(d = mark_d, h = mark_h + 1);
 }
 
 module outline2d() rounded_square2d(comb_side, corner_r);
@@ -111,11 +120,10 @@ module linkage_comb() {
         union() {
             translate([0, 0, rest_z]) linear_extrude(floor_z - rest_z) outline2d();
             translate([0, 0, floor_z]) linear_extrude(wall_top - floor_z) walls2d();
-            orientation_dot();
         }
+        orientation_dot();
         for (d = [1:6]) translate([0, 0, rest_z - 1]) linear_extrude(floor_z - rest_z + 1.01) foot_pocket2d(d);
-        // 2026-11-30: the round hole runs the full height, so it is a clean circle seen from above too
-        for (d = [1:6]) translate([0, 0, rest_z - 1]) linear_extrude(comb_h + 2) translate(foot_pos(d)) circle(d = foot_hole_d);
+        for (d = [1:6]) translate([0, 0, floor_z - foot_lead]) linear_extrude(foot_lead + 0.01) foot_pocket2d(d, 0.2);
         for (sx = [-1, 1], sy = [-1, 1]) {
             translate([sx * peg_xy, sy * peg_xy, rest_z - 0.1]) cylinder(d = peg_d, h = comb_h + 1);
             translate([sx * standoff_x, sy * standoff_y, rest_z - 0.1]) cylinder(d = standoff_d + standoff_fit, h = comb_h + 1);
@@ -140,4 +148,6 @@ scallop_gap = min([for (d = [1:6])
 assert(scallop_gap > 1.0,
        str("standoff scallop comes within ", scallop_gap, "mm of a foot pocket"));
 
-linkage_comb();
+// assembled orientation for the checks; -D flip=true for the print file (upside down, wall tops on the bed)
+flip = false;
+if (flip) translate([0, 0, wall_top]) rotate([180, 0, 0]) linkage_comb(); else linkage_comb();
