@@ -90,11 +90,19 @@ foot_hole_d = 2.6;   // kept for the record; no longer cut
 // so the floor (and these holes) are the last layers and print true.
 foot_fit_along  = 0.10;   // per side, along the arm: locates it. Fit strip 2026-11-30: the foot slid in all six (0.10-0.35) from the hole side
 foot_fit_across = 0.45;   // per side, across the arm: the wall slot does that job
-foot_lead       = 0.4;    // wider step at the entry (floor top), 0.4 deep
+foot_lead       = 0.4;    // 45 degree chamfer at the entry (floor top): the foot finds the hole by itself
 // The wall tops are the PRINTED BOTTOM, and the first layers squash wide: the fit test strip
-// would not take the foot from that side. Every opening is cut 0.25 wider per side there.
-bed_flare   = 0.25;
-bed_flare_h = 0.6;        // 3 layers
+// would not take the foot from that side. Every opening there gets a 45 degree chamfer.
+bed_chamfer = 0.4;
+// Cuts a 45 degree chamfer: the convex 2D child is w wider per side at the face z and back to its
+// own size w further in (s = -1: the material is below z, s = +1: above). Built as a minkowski sum
+// with an 11-sided cone, turned 2.3 degrees, so its corner lines never fall on the hole's own
+// corner edges (that left near-duplicate vertices and a non-watertight STL).
+module chamfer_cut(z, w, s = -1) let(h = w + 0.22, r = h / cos(180 / 11)) minkowski() {
+    translate([0, 0, z + s * (w + 0.02)]) linear_extrude(0.001) offset(delta = -0.02) children();
+    if (s < 0) rotate(2.3) cylinder(h = h, r1 = 0, r2 = r, $fn = 11);
+    else translate([0, 0, -h]) rotate(2.3) cylinder(h = h, r1 = r, r2 = 0, $fn = 11);
+}
 function arm_dir2(d) = let(v = dot_pos(d) - foot_pos(d)) v / norm(v);
 module foot_pocket2d(d, grow = 0) let(a = arm_dir2(d), n = [-a[1], a[0]] * (foot_fit_across - foot_fit_along))
     hull() for (k = [-1, 1]) translate(n * k) offset(delta = foot_fit_along + grow) foot_plan(d);
@@ -126,16 +134,19 @@ module linkage_comb() {
             translate([0, 0, floor_z]) linear_extrude(wall_top - floor_z) walls2d();
         }
         orientation_dot();
-        // first-layer flare on every opening of the bed face (the wall tops)
-        translate([0, 0, wall_top - bed_flare_h]) linear_extrude(bed_flare_h + 0.01) {
-            for (d = [1:6]) offset(delta = petg_fit + bed_flare) arm_plan(d);
+        // chamfer on every opening of the bed face (the wall tops)
+        if (bed_chamfer > 0) {
+            for (d = [1:6]) chamfer_cut(wall_top, bed_chamfer) offset(delta = petg_fit) arm_plan(d);
             for (sx = [-1, 1], sy = [-1, 1]) {
-                translate([sx * peg_xy, sy * peg_xy]) circle(d = head_d + 2 * bed_flare);
-                translate([sx * standoff_x, sy * standoff_y]) circle(d = standoff_d + standoff_fit + 2 * bed_flare);
+                chamfer_cut(wall_top, bed_chamfer) translate([sx * peg_xy, sy * peg_xy]) circle(d = head_d);
+                chamfer_cut(wall_top, bed_chamfer) translate([sx * standoff_x, sy * standoff_y]) circle(d = standoff_d + standoff_fit);
             }
         }
         for (d = [1:6]) translate([0, 0, rest_z - 1]) linear_extrude(floor_z - rest_z + 1.01) foot_pocket2d(d);
-        for (d = [1:6]) translate([0, 0, floor_z - foot_lead]) linear_extrude(foot_lead + 0.01) foot_pocket2d(d, 0.2);
+        for (d = [1:6]) intersection() {   // kept inside the slot, so no ledge at the slot end
+            chamfer_cut(floor_z, foot_lead) foot_pocket2d(d);
+            translate([0, 0, floor_z - foot_lead - 0.1]) linear_extrude(foot_lead + 0.1) offset(delta = petg_fit - 0.02) arm_plan(d);
+        }
         for (sx = [-1, 1], sy = [-1, 1]) {
             translate([sx * peg_xy, sy * peg_xy, rest_z - 0.1]) cylinder(d = peg_d, h = comb_h + 1);
             translate([sx * standoff_x, sy * standoff_y, rest_z - 0.1]) cylinder(d = standoff_d + standoff_fit, h = comb_h + 1);
