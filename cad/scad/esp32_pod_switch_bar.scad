@@ -24,7 +24,9 @@ lip_t      = 0.8;                  // front skin the switch body rests against
 lip_hole   = 4.4;                  // plunger 3.5
 mid_half   = rail_in_x - 0.3;      // the lip part stays inside the rails
 body_back  = bar_y0 + sw_body_d + 0.1;
-leg_slot   = [sw_leg_x - 0.8, sw_leg_x + 0.8];   // legs at +-3.25 (0.7 thick) plus solder
+// 2026-11-30: soldered legs with heat-shrink did not fit, and the 6.3 body slot was tight.
+body_w     = sw_body + 0.3;        // 6.6 slot for the 6.0 switch body
+leg_slot   = [sw_leg_x - 0.8, sw_leg_x + 1.75];  // 2.55 wide: leg + solder + heat-shrink (was 1.6)
 keep_fit   = 0.40;                 // keeper stick to slot, per side. 0.15 jammed: the strip hole prints sideways and sags
 keep_cham  = 0.8;                  // lead-in on the stick's bottom end and on the strip hole
 back_rib   = 1.6;                  // extra wall behind each switch, between its leg slots (1.6 + 1.6 = 3.2)
@@ -34,6 +36,7 @@ bar_h = bar_top_z - pod_floor;
 win_z0 = nav_z + 7;                // window bottom = top of the switch slots
 win_z1 = bar_top_z - 3;            // window top; the 3 mm strip above it has a hole per keeper stick
 sw_top = nav_z + 3;                // top of a 6 x 6 switch body
+win_w  = body_w + 2.0;              // per-switch window
 
 // assembled position: x/y as in the pod, z from the pod floor
 module switch_bar() {
@@ -47,13 +50,13 @@ module switch_bar() {
                 cube([2 * (leg_slot[0] - 0.1), back_rib + 0.01, win_z0 - pod_floor]);
         }
         for (nx = nav_x_positions) {
-            z0 = nav_z - sw_body / 2;
+            z0 = nav_z - body_w / 2;
             // body slot up to the window, closed at the back; above the window a hole for the keeper stick
-            translate([nx - sw_body / 2, bar_y0 - 0.01, z0]) cube([sw_body, body_back - bar_y0 + 0.01, win_z0 - z0 + 0.01]);
-            translate([nx - sw_body / 2, bar_y0 - 0.01, win_z1 - 0.01]) cube([sw_body, body_back - bar_y0 + 0.01, bar_top_z - win_z1 + 1]);
+            translate([nx - body_w / 2, bar_y0 - 0.01, z0]) cube([body_w, body_back - bar_y0 + 0.01, win_z0 - z0 + 0.01]);
+            translate([nx - body_w / 2, bar_y0 - 0.01, win_z1 - 0.01]) cube([body_w, body_back - bar_y0 + 0.01, bar_top_z - win_z1 + 1]);
             // lead-in at the top of the keeper hole
-            translate([nx, (bar_y0 + body_back) / 2, bar_top_z - keep_cham]) linear_extrude(keep_cham + 0.01, scale = [(sw_body + 2 * keep_cham) / sw_body, (body_back - bar_y0 + 2 * keep_cham) / (body_back - bar_y0)])
-                square([sw_body, body_back - bar_y0], center = true);
+            translate([nx, (bar_y0 + body_back) / 2, bar_top_z - keep_cham]) linear_extrude(keep_cham + 0.01, scale = [(body_w + 2 * keep_cham) / body_w, (body_back - bar_y0 + 2 * keep_cham) / (body_back - bar_y0)])
+                square([body_w, body_back - bar_y0], center = true);
             // plunger slot through the front lip, open to the top
             translate([nx, bar_y0 + 0.01, nav_z]) rotate([90, 0, 0]) cylinder(d = lip_hole, h = lip_t + 1, $fn = 40);
             translate([nx - lip_hole / 2, bar_y0 - lip_t - 1, nav_z]) cube([lip_hole, lip_t + 1.02, win_z0 - nav_z + 0.01]);
@@ -61,14 +64,15 @@ module switch_bar() {
             for (sx = [-1, 1]) translate([nx + (sx > 0 ? leg_slot[0] : -leg_slot[1]), body_back - 0.2, z0])
                 cube([leg_slot[1] - leg_slot[0], bar_y1 - body_back + 1.2, win_z0 - z0 + 0.01]);
         }
-        // window above the switches: a finger grip, less plastic, and the way in for the switches
-        translate([-bar_half + 4, bar_y0 - lip_t - 1, win_z0]) cube([2 * bar_half - 8, bar_y1 - bar_y0 + lip_t + 2, win_z1 - win_z0]);
+        // one window above each switch: the way in for the switch. Pillars between the windows
+        // hold the top strip, so it prints upright with 8.6 mm bridges (one 34 mm window sagged).
+        for (nx = nav_x_positions) translate([nx - win_w / 2, bar_y0 - lip_t - 1, win_z0]) cube([win_w, bar_y1 - bar_y0 + lip_t + back_rib + 2, win_z1 - win_z0]);
     }
 }
 
 // keeper stick: sits on the switch, the lid sits on it
 keep_h = bar_top_z + keep_proud - sw_top - 0.15;
-keep_sz = [sw_body - 2 * keep_fit, body_back - bar_y0 - 2 * keep_fit];
+keep_sz = [body_w - 2 * keep_fit, body_back - bar_y0 - 2 * keep_fit];
 // the stick, bottom end chamfered so it finds the hole and slides past the window edge
 module keeper_shape() hull() {
     translate([keep_cham, keep_cham, 0]) cube([keep_sz[0] - 2 * keep_cham, keep_sz[1] - 2 * keep_cham, 0.01]);
@@ -83,16 +87,18 @@ module switch_seated(nx) {
     for (sx = [-1, 1], sz = [-1, 1]) translate([nx + sx * sw_leg_x - 0.35, bar_y0 + sw_body_d, nav_z + sz * 2.25 - 0.35]) cube([0.7, 4, 0.7]);
 }
 
+// 2026-11-30: prints UPRIGHT, as it stands in the pod. Lying on its front face, the back wall
+// bridged each switch slot and the sagging strands blocked the slots.
 module switch_bar_print() {
-    translate([0, 0, -(bar_y0 - lip_t)]) rotate([90, 0, 0]) switch_bar();
-    // the three keeper sticks lie flat beside the bar
-    // the three keeper sticks lie on their side beside the bar, chamfered end toward -Y
-    for (i = [0:2]) translate([-12 + i * 9, -bar_top_z - 4, 0]) rotate([90, 0, 0]) keeper_shape();
+    translate([0, 0, -pod_floor]) switch_bar();
+    // the three keeper sticks lie on their side in front of the bar, chamfered end toward -Y
+    for (i = [0:2]) translate([-12 + i * 9, bar_y0 - 12, 0]) rotate([90, 0, 0]) keeper_shape();
 }
 
 assert(nav_plunger_gap + sw_plunger - lip_t > 0.6, "bar front too close to the button flanges");
 assert(mid_half < rail_in_x, "lip part would hit the rails");
 assert(leg_slot[0] > lip_hole / 2 + 0.2, "back wall between the leg slots is too narrow");
+assert(nav_x_positions[1] - nav_x_positions[0] - win_w > 3, "pillar between two windows is too thin");
 assert(keep_proud < 0.3, "keeper stick would stop the lid closing");
 
 if (is_undef(no_print)) switch_bar_print();
