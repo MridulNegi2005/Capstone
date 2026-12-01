@@ -240,7 +240,10 @@ input{font:inherit;width:90px;padding:8px;border-radius:8px;border:1px solid var
 <div style="flex:1;min-width:220px"><div class="row" id="abc" style="gap:5px"></div>
 <div class="row" style="margin-top:10px"><input id="w" style="width:160px" placeholder="type a word"><span>ms per letter <input id="hold" type="number" value="1500" min="300" step="100"></span><button class="p" onclick="go('/word?w='+encodeURIComponent($('w').value)+'&hold='+$('hold').value)">Spell it</button></div>
 <div id="wd" class="k" style="margin-top:6px"></div></div></div>
-<details style="margin-top:12px"><summary class="k">Calibrate (if the wrong dots come up)</summary>
+<details open style="margin-top:12px"><summary class="k">Quick calibrate: tick the dots that are UP right now</summary>
+<div class="row" style="margin-top:8px"><label style="font-size:18px"><input type="checkbox" class="seen" value="1" style="width:22px;height:22px"> 1</label><label style="font-size:18px"><input type="checkbox" class="seen" value="2" style="width:22px;height:22px"> 2</label><label style="font-size:18px"><input type="checkbox" class="seen" value="3" style="width:22px;height:22px"> 3</label><label style="font-size:18px"><input type="checkbox" class="seen" value="4" style="width:22px;height:22px"> 4</label><label style="font-size:18px"><input type="checkbox" class="seen" value="5" style="width:22px;height:22px"> 5</label><label style="font-size:18px"><input type="checkbox" class="seen" value="6" style="width:22px;height:22px"> 6</label><button class="p" onclick="let m=0;document.querySelectorAll('.seen').forEach(b=>{if(b.checked)m|=1<<(b.value-1);b.checked=false});go('/cal?is='+m)">These are up: calibrate</button></div>
+<div class="k" style="margin-top:6px">Half-up dots: tick them if they are more than half up. Then press ALL UP to check.</div></details>
+<details style="margin-top:12px"><summary class="k">Fine calibrate by hand</summary>
 <p style="margin:8px 0">1. Press <b>ALL UP</b>. 2. Move the motor with the buttons below until all six dots are fully up. Use +8/-8 to find where a dot starts to drop on each side, then stop in the middle. 3. Press <b>Save</b>. 4. Check <b>a</b>, <b>b</b> and <b>l</b>: if they are wrong but ALL UP is right, press Flip direction, then repeat from 1.</p>
 <div class="row"><button onclick="jog(-1019)">-1/4 turn</button><button onclick="jog(-64)">-1 slice</button><button onclick="jog(-8)">-8</button><button onclick="jog(8)">+8</button><button onclick="jog(64)">+1 slice</button><button onclick="jog(1019)">+1/4 turn</button><button class="p" onclick="go('/cal?save=1')">Save: this is the letter shown</button><button onclick="go('/sethome')">Set this as home (no Hall)</button><button onclick="go('/cal?flip=1')">Flip direction</button><button onclick="go('/cal?reset=1')">Reset</button></div>
 <div class="k" style="margin-top:6px">offset <b id="co">0</b> half-steps &middot; direction <b id="cd">+1</b></div></details></div>
@@ -340,6 +343,19 @@ void setupWeb() {
       if (!homed) { homed = true; position = 0; }
       char c = shown ? shown : 'a';
       calOffset = position - lround(calDir * grayToBinary(letterState(c)) * STEPS_PER_REV_REAL / CAM_SLICES);
+    }
+    if (server.hasArg("is")) {   // the dots the user sees up right now (bit k = dot k+1) name the slice the cam is on
+      int m = server.arg("is").toInt() & 63, st = 0;
+      for (int d = 1; d <= 6; d++) if (m >> (d - 1) & 1) st |= 1 << DOT_TO_BIT[d];
+      if (!homed) { homed = true; position = 0; }
+      int slice = grayToBinary(st);
+      calOffset = position - lround(calDir * slice * STEPS_PER_REV_REAL / CAM_SLICES);
+      shown = 0; shownDots = 0;
+      logf("calibration: dots seen up = mask %d -> cam slice %d", m, slice);
+      saveCal();
+      logf("calibration: offset %ld half-steps, direction %+d (saved)", calOffset, calDir);
+      server.send(200, "text/plain", "ok");
+      return;
     }
     if (server.hasArg("flip")) calDir = -calDir;
     if (server.hasArg("reset")) { calOffset = 0; calDir = 1; }
