@@ -131,12 +131,14 @@ unsigned long rampUs() {
 
 int letterState(char c) {
   if (c == ' ') return 0;
+  if (c == '#') return 63;   // all six dots: the calibration position
   if (c < 'a' || c > 'z') return -1;
   int st = 0;
   for (const char *p = LETTER_DOTS[c - 'a']; *p; p++) st |= 1 << DOT_TO_BIT[*p - '0'];
   return st;
 }
 int letterDots(char c) {    // bit k = dot k+1, for the page
+  if (c == '#') return 63;
   int m = 0;
   if (c >= 'a' && c <= 'z') for (const char *p = LETTER_DOTS[c - 'a']; *p; p++) m |= 1 << (*p - '1');
   return m;
@@ -162,7 +164,7 @@ bool showLetter(char c) {
   if (st < 0) return false;
   shown = c; shownDots = letterDots(c);
   int slice = grayToBinary(st);
-  logf("letter '%c': dots %s, cam slice %d", c == ' ' ? '_' : c, c == ' ' ? "none" : LETTER_DOTS[c - 'a'], slice);
+  logf("letter '%c': dots %s, cam slice %d", c == ' ' ? '_' : c, c == ' ' ? "none" : c == '#' ? "all" : LETTER_DOTS[c - 'a'], slice);
   goToSlice(slice);
   return true;
 }
@@ -176,6 +178,7 @@ void startMove(int d, long steps) {
 void stopMotor(const char *why) {
   seekHome = false;
   if (dir != 0) logf("motor: %s after %ld steps (position %ld)", why, stepsDone, position);
+  if (dir != 0 && homed) prefs.putLong("pos", position);
   dir = 0; stepsLeft = 0;
   if (mcp) wr(OLATA, 0x00);
 }
@@ -238,7 +241,7 @@ input{font:inherit;width:90px;padding:8px;border-radius:8px;border:1px solid var
 <div class="row" style="margin-top:10px"><input id="w" style="width:160px" placeholder="type a word"><span>ms per letter <input id="hold" type="number" value="1500" min="300" step="100"></span><button class="p" onclick="go('/word?w='+encodeURIComponent($('w').value)+'&hold='+$('hold').value)">Spell it</button></div>
 <div id="wd" class="k" style="margin-top:6px"></div></div></div>
 <details style="margin-top:12px"><summary class="k">Calibrate (if the wrong dots come up)</summary>
-<p style="margin:8px 0">1. Find the magnet (or Set this as home). 2. Press <b>a</b>. 3. Move the motor with the buttons below until only dot 1 is up, in the middle of its flat. 4. Press <b>Save</b>. 5. Check <b>b</b> and <b>l</b>: if they are wrong but <b>a</b> is right, press Flip direction, then repeat from 2.</p>
+<p style="margin:8px 0">1. Press <b>ALL UP</b>. 2. Move the motor with the buttons below until all six dots are fully up. Use +8/-8 to find where a dot starts to drop on each side, then stop in the middle. 3. Press <b>Save</b>. 4. Check <b>a</b>, <b>b</b> and <b>l</b>: if they are wrong but ALL UP is right, press Flip direction, then repeat from 1.</p>
 <div class="row"><button onclick="jog(-1019)">-1/4 turn</button><button onclick="jog(-64)">-1 slice</button><button onclick="jog(-8)">-8</button><button onclick="jog(8)">+8</button><button onclick="jog(64)">+1 slice</button><button onclick="jog(1019)">+1/4 turn</button><button class="p" onclick="go('/cal?save=1')">Save: this is the letter shown</button><button onclick="go('/sethome')">Set this as home (no Hall)</button><button onclick="go('/cal?flip=1')">Flip direction</button><button onclick="go('/cal?reset=1')">Reset</button></div>
 <div class="k" style="margin-top:6px">offset <b id="co">0</b> half-steps &middot; direction <b id="cd">+1</b></div></details></div>
 <div class="card grid">
@@ -253,7 +256,7 @@ input{font:inherit;width:90px;padding:8px;border-radius:8px;border:1px solid var
 </main><script>
 const $=id=>document.getElementById(id);let miss=0;
 function jog(n){go('/move?dir='+(n<0?-1:1)+'&steps='+Math.abs(n))}
-'abcdefghijklmnopqrstuvwxyz'.split('').concat(['space']).forEach(c=>{const b=document.createElement('button');b.textContent=c;b.style.minWidth='38px';b.onclick=()=>go('/letter?c='+(c=='space'?'%20':c));$('abc').appendChild(b)});
+'abcdefghijklmnopqrstuvwxyz'.split('').concat(['space','ALL UP']).forEach(c=>{const b=document.createElement('button');b.textContent=c=='space'?'ALL DOWN':c;b.style.minWidth='38px';if(c.length>1)b.className='p';b.onclick=()=>go('/letter?c='+(c=='space'?'%20':c=='ALL UP'?'%23':c));$('abc').appendChild(b)});
 function cell(m){let h='<svg width="74" height="104" viewBox="0 0 74 104">';const xy=[[22,20],[22,52],[22,84],[52,20],[52,52],[52,84]];
 xy.forEach((p,i)=>{const on=m>>i&1;h+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="11" fill="'+(on?'var(--acc)':'none')+'" stroke="'+(on?'var(--acc)':'var(--mute)')+'" stroke-width="2"/><text x="'+p[0]+'" y="'+(p[1]+4)+'" text-anchor="middle" font-size="11" fill="'+(on?'#fff':'var(--mute)')+'">'+(i+1)+'</text>'});return h+'</svg>'}
 function go(u){fetch(u).then(tick)}
@@ -317,6 +320,7 @@ void setupWeb() {
   server.on("/stop", [] { spell = ""; wordIdx = 0; pendingFwd = 0; stopMotor("stopped"); server.send(200, "text/plain", "ok"); });
   server.on("/sethome", [] {   // no Hall sensor: call where the cam is now home, then calibrate by eye
     stopMotor("stopped"); position = 0; homed = true; pendingFwd = 0;
+    prefs.putLong("pos", 0);
     logf("home: set by hand at the current position");
     server.send(200, "text/plain", "ok");
   });
@@ -408,10 +412,14 @@ void setup() {
   prefs.begin("bench", false);
   calOffset = prefs.getLong("off", 0);
   calDir = prefs.getInt("dir", 1);
+  if (prefs.isKey("pos")) {   // no Hall sensor: the cam is where the last move left it, unless it was turned by hand
+    position = prefs.getLong("pos", 0); homed = true;
+    logf("home: restored position %ld from the last move", position);
+  }
   Wire.begin(SDA_PIN, SCL_PIN, i2cHz);
   Wire.setTimeOut(20);
   for (int i = 0; i < 3; i++) pinMode(BTN_PIN[i], INPUT_PULLUP);
-  scan();
+  for (int i = 0; i < 10 && !mcp; i++) { if (i) delay(300); scan(); }   // the cell can power up after the ESP32
   setupWifi();
   setupWeb();
 }
