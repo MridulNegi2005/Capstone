@@ -18,6 +18,7 @@
 #include <Preferences.h>
 #include "secrets.h"
 
+uint32_t i2cHz = 100000;   // /i2c?hz= changes it (1 kHz..400 kHz)
 int SDA_PIN = 21, SCL_PIN = 22;   // scan() swaps them if nothing answers (wires crossed inside a closed box)
 // Nav buttons: one leg to the GPIO, the diagonal leg to GND. Pressed reads LOW.
 const int BTN_PIN[3] = {32, 33, 25};
@@ -50,7 +51,7 @@ int hall = -1;
 unsigned long hallChanges = 0, i2cErrors = 0, lastHallPoll = 0;
 int phase = 0, dir = 0;
 long stepsLeft = 0, stepsDone = 0, position = 0;
-unsigned long stepUs = 900, lastStep = 0;
+unsigned long stepUs = 900, lastStep = 0, i2cDownSince = 0, retryAt = 0;
 bool apMode = false;
 const char *resetText = "";
 
@@ -88,7 +89,7 @@ void busReset() {
     digitalWrite(SCL_PIN, HIGH); delayMicroseconds(5);
   }
   pinMode(SCL_PIN, INPUT);
-  Wire.begin(SDA_PIN, SCL_PIN, 100000);
+  Wire.begin(SDA_PIN, SCL_PIN, i2cHz);
   Wire.setTimeOut(20);
 }
 
@@ -344,6 +345,23 @@ void setupWeb() {
     server.send(200, "text/plain", "ok");
   });
   server.on("/scan", [] { scan(); server.send(200, "text/plain", "ok"); });
+  server.on("/i2c", [] {
+    i2cHz = constrain(server.arg("hz").toInt(), 1000, 400000);
+    logf("i2c: %lu Hz", i2cHz);
+    scan();
+    server.send(200, "text/plain", "ok");
+  });
+  server.on("/hold", [] {   // line test: hold SDA or SCL low so the meter can follow it through the dock
+    stopMotor("stopped"); Wire.end(); mcp = 0;
+    pinMode(SDA_PIN, server.arg("sda") == "0" ? OUTPUT_OPEN_DRAIN : INPUT_PULLUP);
+    pinMode(SCL_PIN, server.arg("scl") == "0" ? OUTPUT_OPEN_DRAIN : INPUT_PULLUP);
+    if (server.arg("sda") == "0") digitalWrite(SDA_PIN, LOW);
+    if (server.arg("scl") == "0") digitalWrite(SCL_PIN, LOW);
+    delay(2);
+    logf("hold: SDA(GPIO%d) %s reads %d, SCL(GPIO%d) %s reads %d (/scan to release)", SDA_PIN, server.arg("sda") == "0" ? "LOW" : "free", digitalRead(SDA_PIN),
+         SCL_PIN, server.arg("scl") == "0" ? "LOW" : "free", digitalRead(SCL_PIN));
+    server.send(200, "text/plain", "ok");
+  });
   server.on("/speed", [] {
     stepUs = constrain(server.arg("us").toInt(), 700, 5000);
     logf("speed: %lu us/step", stepUs);
@@ -390,7 +408,7 @@ void setup() {
   prefs.begin("bench", false);
   calOffset = prefs.getLong("off", 0);
   calDir = prefs.getInt("dir", 1);
-  Wire.begin(SDA_PIN, SCL_PIN, 100000);
+  Wire.begin(SDA_PIN, SCL_PIN, i2cHz);
   Wire.setTimeOut(20);
   for (int i = 0; i < 3; i++) pinMode(BTN_PIN[i], INPUT_PULLUP);
   scan();
@@ -406,10 +424,18 @@ void loop() {
     if (!showLetter(spell[wordIdx++])) holdStart = millis();
   }
 
-  if (dir != 0 && micros() - lastStep >= rampUs()) {
+  if (dir != 0 && micros() - lastStep >= rampUs() && (!i2cDownSince || (long)(micros() - retryAt) >= 0)) {
     lastStep = micros();
-    phase = (phase + dir + 8) % 8;
-    if (!wr(OLATA, HALF[phase]) && !(recover() && wr(OLATA, HALF[phase]))) { stopMotor("I2C write FAILED"); return; }
+    int next = (phase + dir + 8) % 8;
+    if (!wr(OLATA, HALF[next]) && !(recover() && wr(OLATA, HALF[next]))) {
+      // The step did not reach the coils, so the position is still right: wait and retry the same step.
+      if (!i2cDownSince) { i2cDownSince = millis() | 1; logf("motor: I2C lost at position %ld, pausing", position); }
+      if (millis() - i2cDownSince > 3000) { i2cDownSince = 0; stopMotor("I2C lost for 3 s"); }
+      retryAt = micros() + 20000;
+      return;
+    }
+    if (i2cDownSince) { logf("motor: I2C back after %lu ms, continuing", millis() - i2cDownSince); i2cDownSince = 0; }
+    phase = next;
     position += dir; stepsDone++;
     if (--stepsLeft <= 0) {
       if (pendingFwd > 0) { dir = 1; stepsLeft = pendingFwd; stepsDone = 0; pendingFwd = 0; }
