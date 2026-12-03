@@ -9,6 +9,19 @@
  * If the WiFi in secrets.h is not reachable, the ESP32 makes its own
  * network "Braillix-test" (password = OTA_PASSWORD) at http://192.168.4.1
  * Firmware can be updated over WiFi with ArduinoOTA (OTA_PASSWORD).
+ *
+ * The simulator website drives this cell over USB (Web Serial, 115200 baud) and
+ * over Bluetooth (Nordic UART service, device "Braillix-Cell"), with the same
+ * text commands as firmware/braille_cell:
+ *   !s N        go to cam state N (0..63); the website does the braille encoding
+ *   !home       find the magnet (only with HALL_FITTED), otherwise reply at once
+ *   !speed V A  V half-steps per second -> stepUs, A is ignored
+ * The reply comes when the motor has ARRIVED: a ">" line on USB, a notify "ok"
+ * on Bluetooth. A GitHub Pages page cannot call this board over http (mixed
+ * content), so these two links are what the website uses.
+ *
+ * Needs the "Minimal SPIFFS (1.9MB APP with OTA)" partition scheme: the BLE stack
+ * does not fit in the default 1.25 MB app partition.
  */
 #include <WiFi.h>
 #include <WebServer.h>
@@ -16,7 +29,13 @@
 #include <ArduinoOTA.h>
 #include <Wire.h>
 #include <Preferences.h>
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLE2902.h>
 #include "secrets.h"
+
+// No Hall sensor in the cell now: the cam position is restored from flash.
+const bool HALL_FITTED = false;
 
 uint32_t i2cHz = 100000;   // /i2c?hz= changes it (1 kHz..400 kHz)
 int SDA_PIN = 21, SCL_PIN = 22;   // scan() swaps them if nothing answers (wires crossed inside a closed box)
@@ -203,6 +222,109 @@ void pollButtons() {
   }
 }
 
+// --- website link (USB serial and Bluetooth) ---------------------------------
+// The motor steps in loop(), so a command only STARTS a move. A link waits for a
+// reply until dir returns to 0, and then gets it: that is the "arrived" signal
+// the simulator holds its animation on.
+const uint8_t LINK_USB = 1, LINK_BLE = 2;
+uint8_t replyPending = 0;
+char serialLine[64]; int serialLen = 0;
+
+#define NUS_SERVICE "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"
+#define NUS_RX      "6E400002-B5A3-F393-E0A9-E50E24DCCA9E"   // browser -> board
+#define NUS_TX      "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"   // board -> browser
+BLECharacteristic *bleTx = nullptr;
+bool bleConnected = false;
+// The BLE callback runs in the Bluetooth task: it only copies the line here, and
+// loop() handles it. Never move the motor or block from inside the callback.
+portMUX_TYPE bleMux = portMUX_INITIALIZER_UNLOCKED;
+char bleLine[64]; volatile bool bleLineReady = false;
+
+void reply(uint8_t links) {
+  if (links & LINK_USB) Serial.println(">");   // a line of its own, so a log line cannot hide it
+  if ((links & LINK_BLE) && bleTx && bleConnected) { bleTx->setValue("ok"); bleTx->notify(); }
+}
+
+void handleCommand(String line, uint8_t link) {
+  line.trim(); line.toLowerCase();
+  if (!line.length()) { reply(link); return; }
+  if (line.startsWith("!s ")) {
+    int st = line.substring(3).toInt();
+    if (st >= 0 && st < 64 && isDigit(line[3])) {
+      spell = ""; wordIdx = 0;
+      if (!homed) { homed = true; position = 0; logf("home: not found yet, so the current position is home"); }
+      shown = '*'; shownDots = 0;
+      for (int d = 1; d <= 6; d++) if (st >> DOT_TO_BIT[d] & 1) shownDots |= 1 << (d - 1);
+      int slice = grayToBinary(st);
+      logf("web: state %d, cam slice %d", st, slice);
+      goToSlice(slice);
+    }
+  } else if (line == "!home") {
+    if (HALL_FITTED) findHome();
+  } else if (line.startsWith("!speed")) {
+    int v = 0, a = 0;
+    if (sscanf(line.c_str(), "!speed %d %d", &v, &a) >= 1 && v > 0) {
+      stepUs = constrain(1000000L / v, 900L, 5000L);   // 700 us stalls this motor
+      logf("speed: %lu us/step (asked for %d half-steps/s)", stepUs, v);
+    }
+  } else if (!line.startsWith("!")) {   // a word typed in a serial terminal
+    spell = line; wordIdx = 0; holdStart = 0;
+  }
+  if (dir == 0) reply(link); else replyPending |= link;
+}
+
+void pollLinks() {
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n' || c == '\r') {
+      if (serialLen) { serialLine[serialLen] = 0; serialLen = 0; handleCommand(String(serialLine), LINK_USB); }
+    } else if (serialLen < (int)sizeof serialLine - 1) serialLine[serialLen++] = c;
+  }
+  if (bleLineReady) {
+    char copy[64];
+    portENTER_CRITICAL(&bleMux);
+    memcpy(copy, bleLine, sizeof copy); bleLineReady = false;
+    portEXIT_CRITICAL(&bleMux);
+    handleCommand(String(copy), LINK_BLE);
+  }
+  if (replyPending && dir == 0) { reply(replyPending); replyPending = 0; }
+}
+
+class BleServerCB : public BLEServerCallbacks {
+  void onConnect(BLEServer *) override { bleConnected = true; }
+  void onDisconnect(BLEServer *) override {
+    bleConnected = false;
+    BLEDevice::startAdvertising();   // otherwise the cell is invisible after one use
+  }
+};
+class BleRxCB : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *c) override {
+    String v = String(c->getValue().c_str());
+    portENTER_CRITICAL(&bleMux);
+    strncpy(bleLine, v.c_str(), sizeof bleLine - 1); bleLine[sizeof bleLine - 1] = 0;
+    bleLineReady = true;
+    portEXIT_CRITICAL(&bleMux);
+  }
+};
+
+void setupBle() {
+  BLEDevice::init("Braillix-Cell");
+  BLEServer *srv = BLEDevice::createServer();
+  srv->setCallbacks(new BleServerCB());
+  BLEService *svc = srv->createService(NUS_SERVICE);
+  bleTx = svc->createCharacteristic(NUS_TX, BLECharacteristic::PROPERTY_NOTIFY);
+  bleTx->addDescriptor(new BLE2902());
+  BLECharacteristic *rx = svc->createCharacteristic(
+      NUS_RX, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
+  rx->setCallbacks(new BleRxCB());
+  svc->start();
+  BLEAdvertising *adv = BLEDevice::getAdvertising();
+  adv->addServiceUUID(NUS_SERVICE);   // the browser filters on this service
+  adv->setScanResponse(true);
+  BLEDevice::startAdvertising();
+  logf("ble: advertising as Braillix-Cell");
+}
+
 const char PAGE[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Braillix bench</title>
 <style>
@@ -351,7 +473,7 @@ void setupWeb() {
       int slice = grayToBinary(st);
       calOffset = position - lround(calDir * slice * STEPS_PER_REV_REAL / CAM_SLICES);
       shown = 0; shownDots = 0;
-      logf("calibration: dots seen up = mask %d -> cam slice %d", m, slice);
+      logf("calibration: dots seen up = mask %d, cam slice %d", m, slice);
       saveCal();
       logf("calibration: offset %ld half-steps, direction %+d (saved)", calOffset, calDir);
       server.send(200, "text/plain", "ok");
@@ -438,11 +560,14 @@ void setup() {
   for (int i = 0; i < 10 && !mcp; i++) { if (i) delay(300); scan(); }   // the cell can power up after the ESP32
   setupWifi();
   setupWeb();
+  setupBle();
+  Serial.println(">");   // ready: the website waits for this after it opens the port
 }
 
 void loop() {
   ArduinoOTA.handle();
   server.handleClient();
+  pollLinks();
   pollButtons();
   if (dir == 0 && wordIdx < (int)spell.length() && millis() - holdStart >= holdMs) {
     if (!showLetter(spell[wordIdx++])) holdStart = millis();
