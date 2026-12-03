@@ -212,16 +212,12 @@ dock_wall_t     = 4.0;
 //
 // face_x = +1 cuts into the -X wall, -1 into the +X wall. Both put the apex on
 // world +Z. VERIFY BY MEASURING THE BOUNDING BOX, not by reading the rotations.
+// 2026-12-03: plain circle now; the name stays so the callers do not change.
 module teardrop_magnet_pocket(face_x) {
     r = dock_mag_dia / 2;
     rotate([0, face_x * 90, 0])
         rotate([0, 0, face_x * 90])
-            linear_extrude(dock_mag_depth + 0.01) union() {
-                circle(r = r, $fn = 40);
-                polygon([[-r * sin(45), r * cos(45)],
-                         [0, r * sqrt(2)],
-                         [ r * sin(45), r * cos(45)]]);
-            }
+            linear_extrude(dock_mag_depth + 0.01) circle(r = r, $fn = 40);   // plain circle (2026-12-03, Mridul): only 1.2 deep, the arc bridges
 }
 
 // Magnets must clear the pogo window they sit beside.
