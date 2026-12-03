@@ -234,7 +234,7 @@ char serialLine[64]; int serialLen = 0;
 #define NUS_RX      "6E400002-B5A3-F393-E0A9-E50E24DCCA9E"   // browser -> board
 #define NUS_TX      "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"   // board -> browser
 BLECharacteristic *bleTx = nullptr;
-bool bleConnected = false;
+volatile bool bleConnected = false;
 // The BLE callback runs in the Bluetooth task: it only copies the line here, and
 // loop() handles it. Never move the motor or block from inside the callback.
 portMUX_TYPE bleMux = portMUX_INITIALIZER_UNLOCKED;
@@ -268,7 +268,7 @@ void handleCommand(String line, uint8_t link) {
       logf("speed: %lu us/step (asked for %d half-steps/s)", stepUs, v);
     }
   } else if (!line.startsWith("!")) {   // a word typed in a serial terminal
-    spell = line; wordIdx = 0; holdStart = 0;
+    spell = ""; for (char c : line) if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ' ') spell += c; wordIdx = 0; holdStart = 0;
   }
   if (dir == 0) reply(link); else replyPending |= link;
 }
