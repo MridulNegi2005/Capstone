@@ -455,7 +455,7 @@ void setupWeb() {
     server.send(200, "text/plain", "ok");
   });
   server.on("/word", [] {
-    spell = server.arg("w"); spell.toLowerCase(); wordIdx = 0; holdStart = 0;
+    String w = server.arg("w"); w.toLowerCase(); spell = ""; for (char c : w) if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ' ') spell += c; wordIdx = 0; holdStart = 0;
     holdMs = constrain(server.arg("hold").toInt(), 300, 10000);
     logf("word: '%s', %lu ms per letter", spell.c_str(), holdMs);
     server.send(200, "text/plain", "ok");
