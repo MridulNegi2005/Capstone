@@ -28,11 +28,14 @@ export const PARTS = [
   printed('pod_shell','Enclosure','The brain pod houses the controller and power input.','esp32_pod_shell','petg/brain_pod_shell','brain'),
   printed('pod_lid','Top lid','The removable lid closes the controller pod.','esp32_pod_lid','petg/brain_pod_lid','brain'),
   bought('esp32','ESP32 controller','The controller translates text into commands for the Braille mechanism.','brain'),
-  bought('pod_headers','Controller headers','Two socket strips support the removable controller board.','brain'),
+  printed('pod_switch_bar','Switch bar','Holds the three tactile switches behind the navigation buttons.','esp32_pod_switch_bar','petg/brain_pod_switch_bar','brain'),
+  printed('nav_buttons','Navigation buttons','Previous, select and next buttons through the front wall.','nav_cap','resin/nav_button_select','brain'),
+  bought('pod_switches','Tactile switches','Three 6x6 mm switches under the navigation buttons.','brain'),
+  bought('pod_headers','Dupont plugs','The DevKit pins point down into Dupont plugs, so the board lifts out with no soldering.','brain'),
   bought('dc_jack','Power inlet','The barrel jack brings power into the controller pod.','brain'),
   bought('pogo_pins','Dock connector','This connector meets the first muscle pod.','brain'),
   bought('pod_magnets','Dock magnets','Magnets help hold the controller and first muscle pod together.','brain'),
-  bought('pod_wiring','Controller wiring','The wiring connects the controller, power inlet and dock.','brain'),
+  bought('pod_wiring','Controller wiring','The wiring connects the controller, power inlet, buttons and dock.','brain'),
 ];
 
 export function fileLinks(container, part) {

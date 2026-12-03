@@ -14,14 +14,19 @@ import * as THREE from 'three';
 // ---- dimensions, all from the CAD ------------------------------------
 // v8.5 (2026-08-26) dropped the whole tower 14mm: the motor now stands on a cup in
 // the box floor and the mid-plate is gone. Every z in this file moved with it.
+// hardware/scad/esp32_pod_params.scad. The pod is as tall as the cell now (58).
+// The DevKit has no header strips: it sits on four corner supports with its
+// underside at 28 and its own pins pointing down into Dupont plugs.
 export const POD = {
-  length: 68, width: 68, height: 46.5,  // esp32_pod_params.scad — v8.8, 44 -> 46.5
+  length: 68, width: 68, height: 58,
   wall: 4, floor: 3,
-  devkit: { l: 51.5, w: 28.0, t: 1.6, xOffset: -2 },   // :44-45, :57
-  hdr: { pitch: 25.6, w: 2.7, h: 8.5, len: 40.0 },     // :49-52
-  boardUnderZ: 10.5,                                   // :81 pod_floor+hdr_strip_h-channel
-  usb: { w: 14, h: 9, z: 9.5 },                        // :78-82
-  jack: { dia: 11.5, x: -20, y: 18 },                  // :66-71
+  devkit: { l: 51.8, w: 28.5, t: 1.6, xOffset: -1 },
+  hdr: { pitch: 25.6 },                                // pin-row centres, MEASURED
+  boardUnderZ: 28,
+  dupont: { spacer: 2.5, h: 14 },                      // pin spacer, then the plug housing
+  usb: { w: 14, h: 12, z: 14 },
+  jack: { dia: 11.5, x: -20, y: 20 },                  // through the lid
+  nav: { xs: [-14, 0, 14], z: 58 * 0.42, legY: -19.3 },
   pogo: { z: 15.5 },                                   // dock_interface.scad dock_center_z
   mag: { dia: 8.4, ys: [-18.5, 18.5], z: 13.5 },       // dock_mag_y / dock_mag_z
 };
@@ -558,6 +563,10 @@ const pogoY = i => -(POGO.pins - 1) * POGO.pinPitch / 2 + i * POGO.pinPitch;
 // SCL and the four IN lines have nothing on a ULN2003 to land on. They terminate
 // here instead, on a real footprint, which is the honest picture.
 // Inside the pod: DevKit header -> the four pogo pins on the dock wall.
+// Pin x on a DevKit row, pin 0 at the USB (-X) end.
+const espPinX = i => POD.devkit.xOffset + 2 - 17.8 + i * 2.54;
+const plugBottom = () => POD.boardUnderZ - POD.dupont.spacer - POD.dupont.h;
+
 function podHarness() {
   const m = mats(), g = new THREE.Group(), W = m.wire;
   g.name = 'pod_wiring';
@@ -565,24 +574,43 @@ function podHarness() {
   // visible rather than something you have to read the array to notice
   const NETCOL = { GND: W.black, '5V': W.red, SDA: W.blue, SCL: W.yellow };
   const cols = POGO_NET.map(n => NETCOL[n]);
-  const hdrY = POD.hdr.pitch / 2;                       // +Y header row
-  const hdrZ = POD.boardUnderZ - 2.5;                   // just under the pins
+  const rowY = POD.hdr.pitch / 2;
+  const zb = plugBottom();
   // the connector's solder tails sit behind the ear plate, inside the wall
   const pinX = POD.length / 2 - POGO.wall + 0.2;
-  // v8.5: the dock centre dropped to 15.5, barely above the board, so these no
-  // longer climb a wall — they run out along the floor and lift at the end.
+  // +Y row -> the dock: the wires leave the plug bottoms and rise to the connector
   for (let i = 0; i < POGO.pins; i++) {
-    const x0 = POD.devkit.xOffset + 8 + i * 2.54;
+    const x0 = espPinX(10 + i);
     const o = (i - (POGO.pins - 1) / 2) * 1.1;
     g.add(wire([
-      [x0, hdrY, hdrZ],
-      [x0 + 3, hdrY + 3 + o, POD.floor + 2],
-      [12, 18 + o, POD.floor + 1.5],
-      [22, 15 + o, POD.floor + 3],
-      [27, 8 + o, 11],
+      [x0, rowY, zb],
+      [x0 + 2, rowY - 3, zb - 3],
+      [21, 7 + o, 9],
+      [pinX - 2, pogoY(i) * 1.2, POD.pogo.z - 1],
       [pinX, pogoY(i), POD.pogo.z],
     ], cols[i], 0.85));
   }
+  // DC jack -> 5V and GND, down from the lid outside the board edge
+  const jz = POD.height - POD.wall - 11;
+  for (const [c, dx, i] of [[W.red, -1.5, 0], [W.black, 1.5, 1]])
+    g.add(wire([
+      [POD.jack.x + dx, POD.jack.y, jz],
+      [POD.jack.x + dx - 2, POD.jack.y + 2, 34],
+      [POD.jack.x + dx, rowY + 4, 18],
+      [espPinX(i), rowY + 0.5, zb - 3],
+      [espPinX(i), rowY, zb],
+    ], c, 0.85));
+  // nav switches -> the -Y row, one signal each plus a shared ground
+  const { xs, z, legY } = POD.nav;
+  xs.forEach((nx, k) => {
+    for (const [c, sz, pin] of [[[W.green, W.orange, W.purple][k], 2.25, 2 + k * 2], [W.black, -2.25, 3 + k * 2]])
+      g.add(wire([
+        [nx + 3.25, legY, z + sz],
+        [nx + 4, legY + 4, z + sz - 3],
+        [espPinX(pin), -rowY - 4, zb - 3],
+        [espPinX(pin), -rowY, zb],
+      ], c, 0.75));
+  });
   return g;
 }
 
@@ -685,11 +713,12 @@ export function buildBrainPod(printed) {
     pod.add(lid);
   }
 
-  // header strips, then the DevKit sitting on them
+  // Dupont plugs on the pins that are wired: dock and jack on +Y, buttons on -Y
   const headers = new THREE.Group(); headers.name = 'pod_headers';
-  for (const s of [-1, 1])
-    headers.add(box(POD.hdr.len, POD.hdr.w, POD.hdr.h, m.blackPlas,
-      [POD.devkit.xOffset + 2, s * POD.hdr.pitch / 2, floor + POD.hdr.h / 2 - 1]));
+  const zc = plugBottom() + POD.dupont.h / 2;
+  for (const [sy, pins] of [[1, [0, 1, 10, 11, 12, 13, 14]], [-1, [2, 3, 4, 5, 6, 7]]])
+    for (const i of pins)
+      headers.add(box(2.5, 2.5, POD.dupont.h, m.blackPlas, [espPinX(i), sy * POD.hdr.pitch / 2, zc]));
   pod.add(headers);
 
   const dk = esp32Devkit();
@@ -798,15 +827,19 @@ export function buildCellElectronics(realMotor) {
 // ============================================ what each piece actually is
 export const PART_INFO = [
   ['brain_pod', 'ESP32 BRAIN POD',
-   'Holds the controller and the power inlet; one pod drives the whole chain. Its CAD is still the 68x68x46.5 brick, so it stands 11.5mm lower than the 58mm tall cell beside it. The dock connector and magnets still line up, because both sit at the same height from the floor.'],
+   'Holds the controller, the power inlet and three navigation buttons; one pod drives the whole chain. 68x68x58, the same size as a cell, so the row reads as one product. The dock connector and magnets sit at the same height as on the cells.'],
   ['esp32', 'ESP32-WROOM-32 DEVKIT',
-   'The controller. 51.5x28mm, dropped onto two female header strips so it lifts out with no soldering. Runs the text-to-braille encoding and drives the motor.'],
+   'The controller. 51.8x28.5mm, held at its ends by four snap hooks with its underside at 28mm. Its own pins point down into Dupont plugs, so it lifts out with no soldering. Runs the text-to-braille encoding and drives the motor.'],
   ['dc_jack', 'DC BARREL JACK 5.5/2.1',
-   'Power in, on the lid. Sits away from the board so the barrel hangs over open floor. Polarity verified: centre positive.'],
+   'Power in, through the lid. The flange sits flush in a recess at the lid top, level with the cell top plate. Polarity verified: centre positive.'],
   ['pogo_out', 'POGO CONNECTOR - MALE (+X)',
    'The half that meets the NEXT cell. Chaining is one-directional: female on -X, male on +X, so bricks only go together one way round. Five ways on 2.54mm pitch: GND, SCL, 5V, SDA, GND. Ground is doubled because the joint nearest the brain returns the current of every cell downstream, and ground is also the I2C reference.'],
   ['pogo_pins', 'POGO CONNECTOR - 5P MAGNETIC (MALE)',
    'A bought part: 23mm mounting pitch, 20mm boss, five ways on 2.54mm pitch (GND, SCL, 5V, SDA, GND - ground doubled), with two small magnets of its own for final alignment. It mounts from INSIDE - the ear plate bears on the inner wall face, so undocking pulls it into the wall rather than onto its two M1.6 screws. Only power and the I2C bus cross here, never the motor coils, which is why adding a cell needs no extra wiring at all.'],
+  ['pod_switch_bar', 'SWITCH BAR (PETG)',
+   'Holds the three tactile switches behind the navigation buttons. It slides down two rails in the shell, and a press pushes it back against the rails.'],
+  ['nav_buttons', 'NAVIGATION BUTTONS (RESIN)',
+   'Previous, select and next. Each button goes through the front wall with a flange inside, so it cannot fall out, and a flat stops it turning.'],
   ['pod_shell', 'POD SHELL (PETG)',
    'The real printed part, straight from esp32_pod_shell.scad - 4mm walls, the USB service opening, the pogo recess, the magnet pockets and the slotted grille that keeps the WiFi antenna out of solid plastic.'],
   ['stepper', '28BYJ-48 STEPPER  (model: NandouTech, CC-BY)',
