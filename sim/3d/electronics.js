@@ -366,8 +366,10 @@ function pogoConnector(male = true) {
   // then lay along the connector's length instead of through it, and a 3mm
   // magnet in a 2mm boss stood 1.2mm proud of the face. Rotate about Z.
   for (const sy of [-1, 1]) {
+    // front face 0.05 proud of the boss: a face exactly ON the boss face
+    // z-fights, which drew a flickering sunburst over the disc
     const d = cyl(3.0, 0.6, m.magnet,
-      [P.faceX - P.wall - 0.3, sy * P.magPitch / 2, 0], null, 20);
+      [P.faceX - P.wall - 0.25, sy * P.magPitch / 2, 0], null, 20);
     d.rotation.set(0, 0, Math.PI / 2);
     g.add(d);
   }
@@ -378,7 +380,7 @@ function pogoConnector(male = true) {
   const span = (P.pins - 1) * P.pinPitch;
   for (let i = 0; i < P.pins; i++) {
     const y = -span / 2 + i * P.pinPitch;
-    const barrel = cyl(1.4, P.bossT, m.tin, [bossX0 + P.bossT / 2, y, 0], null, 12);
+    const barrel = cyl(1.4, P.bossT - 0.1, m.tin, [bossX0 + P.bossT / 2, y, 0], null, 12);
     barrel.rotation.set(0, 0, Math.PI / 2);
     g.add(barrel);
     if (male) {
