@@ -42,3 +42,11 @@ renders/out/
 00000.log
 printing/live_commands.txt
 printing/last_print.log
+
+# Working folders: kept locally, not on GitHub. The final design is in hardware/.
+cad/
+order/
+printing/
+renders/
+tools/
+firmware/**/build/

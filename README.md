@@ -96,95 +96,45 @@ angle is position zero. The controller counts steps from there.
 ## Repository layout
 
     Capstone/
-    +-- cad/                        the design
-    |   +-- README.md                   what to print and upload now
-    |   +-- scad/                       OpenSCAD source
+    +-- hardware/                   the final design
+    |   +-- stl/petg/                   parts printed in PETG (FDM)
+    |   +-- stl/resin/                  parts printed in resin (cam, arms, dot tile, buttons)
+    |   +-- scad/                       OpenSCAD source of every final part
     |   |   +-- mech_layout.scad            shared dimensions for the FDM parts
-    |   |   +-- outer_box.scad              the enclosure, 58 mm tall
-    |   |   +-- base_plate.scad             holds the cam above the motor
-    |   |   +-- top_plate.scad              the reading surface
-    |   |   +-- linkage_comb.scad           the guide that stops the arms turning
-    |   |   +-- braille_cam.scad            the cam disc and its magnet pocket
-    |   |   +-- arm_1.scad .. arm_6.scad    the six followers
-    |   |   +-- print_resin_1_muscle_cell.scad  the resin batch for one cell
+    |   |   +-- v2/                         the box, the electronics sled and the pogo yoke
     |   +-- assets/                     exact meshes of the resin parts already made
-    |   +-- stl/                        meshes exported from scad/. Print these.
-    |   +-- images/                     renders of the current parts
-    |   +-- verification/               export logs and collision checks
     |
-    +-- firmware/                   what runs on the board
-    |   +-- braille_cell/braille_cell.ino   the current sketch
-    |   +-- breadboard_test/                the first bring-up sketch
-    |   +-- braille_mapping.py              text to dot patterns
+    +-- firmware/                   what runs on the ESP32
+    |   +-- bench_wifi/                 current firmware for the MCP23017 cell (web page)
+    |   +-- braille_cell/               earlier firmware for the simulator link (USB, Bluetooth)
+    |   +-- braille_mapping.py          text to dot patterns
     |
     +-- sim/                        the browser simulator
     |   +-- 3d/                         the page, the 3D models and the cam maths
-    |   +-- braillix_params.json        the CAD-to-software bridge
-    |
-    +-- printing/orca/              slicer profiles
-    |   +-- kobra_2_neo/                current profile and PRINT_SETTINGS.txt
     |
     +-- docs/                       the engineering record
-    |   +-- START_HERE.md               which document to read first
-    |   +-- CURRENT_HARDWARE.md         the parts in the current build
-    |   +-- WIRING_BENCH_CARD.md        the cell wiring on one page
-    |   +-- college/                    reports and the presentation
-    |
-    +-- tools/                      scripts that rebuild and check the CAD
-    +-- renders/                    images, and the scripts that make them
+        +-- HARDWARE_DESIGN.md          the hardware design, its history and its cost
+        +-- college/                    reports and the presentation
 
-Superseded work is not in this repository. It is in
-`D:/TIET/Capstone_archive/`, with a manifest that records the old path of each file.
+`hardware/README.md` lists every part, its material and its quantity.
 
 ---
-
-## Key files
-
-### Design
-
-- **`cad/README.md`** states which files to print and which file to upload to the
-  resin supplier. Read it before you order parts.
-- **`cad/scad/mech_layout.scad`** holds the shared dimensions of the FDM parts.
-  Change a number here, and the box, the plates and the comb follow.
-- **`cad/assets/`** holds exact meshes of the resin cam, arms and tile. The resin
-  parts come from these meshes, so that a new order matches the parts already made.
-
-### Firmware
-
-- **`firmware/braille_cell/braille_cell.ino`** is the current sketch. Type a letter
-  into the Serial Monitor, and the cam turns to that letter.
-- **`firmware/braille_mapping.py`** and **`braille_converter.py`** convert text to
-  dot patterns on a computer.
-
-### Simulator
-
-- **`sim/3d/index.html`** and **`sim/3d/app.js`** are the simulator. The app reads
-  the cam profile from the parameter file, and drives a 3D model with it.
-- **`sim/braillix_params.json`** is the bridge between the CAD and the software.
-
-### Checks
-
-- **`tools/build_current_muscle.py`** exports every current part from `cad/scad/`.
-- **`tools/check_current_muscle.py`** tests the parts against each other for
-  collisions.
-
-### Documentation
-
-- `docs/START_HERE.md` names the document to read first.
-- `docs/CURRENT_HARDWARE.md` lists the parts in the current build.
-- `docs/WIRING_BENCH_CARD.md` gives the cell wiring on one page.
-- `docs/BRAILLE_READABILITY.md` compares the design against braille standards.
 
 ## Hardware
 
 | Part | Detail |
 |---|---|
-| Controller | ESP32 DevKit, 30 pins, USB-C |
+| Controller (brain pod) | ESP32 DevKit, 30 pins, with three navigation buttons |
+| Level shifter | PCA9306, 3.3 V on the ESP32 side, 5 V on the cell side |
+| I/O expander (cell) | MCP23017 breakout at I2C address 0x20 |
 | Motor | 28BYJ-48 stepper, 5 V |
 | Driver | ULN2003 module |
-| Sensor | A3144 hall sensor, for homing |
-| Power | 5 V supply, or the USB cable for a bench test |
-| Printed parts | PETG for the enclosure, resin for the cam and the linkages |
+| Homing sensor | A3144 hall sensor (optional: the cell keeps its position in flash) |
+| Dock | 5-pin pogo connector: GND, SCL, 5 V, SDA, GND |
+| Printed parts | PETG for the enclosure, the plates, the comb and the return springs; resin for the cam, the arms and the dot tile |
+
+One cell needs four wires from the brain pod: 5 V, GND, SDA and SCL. More cells
+connect to the same four wires. Each cell has its own MCP23017 address.
 
 ---
 
@@ -192,129 +142,40 @@ Superseded work is not in this repository. It is in
 
 ### 1. Connect the electronics
 
-Disconnect all power first. Then make these connections.
+Disconnect all power first.
 
 | From | To |
 |---|---|
-| ESP32 `GPIO 18` | ULN2003 `IN1` |
-| ESP32 `GPIO 19` | ULN2003 `IN2` |
-| ESP32 `GPIO 21` | ULN2003 `IN3` |
-| ESP32 `GPIO 22` | ULN2003 `IN4` |
-| ESP32 `GND` | ULN2003 `-` |
-| ESP32 `5V` | ULN2003 `+` |
-| Hall sensor `AO` | ESP32 `GPIO 34` |
-| Hall sensor `VCC` | ESP32 `3V3` |
-| Hall sensor `GND` | ESP32 `GND` |
+| ESP32 `GPIO 21` (SDA) | PCA9306 SDA1 |
+| ESP32 `GPIO 22` (SCL) | PCA9306 SCL1 |
+| PCA9306 SDA2, SCL2 | dock pins SDA and SCL |
+| MCP23017 `A0` to `A3` | ULN2003 `IN1` to `IN4` |
+| MCP23017 `B0` | hall sensor output |
+| ESP32 `GPIO 32`, `33`, `25` | buttons Prev, Select, Next (other leg to GND) |
 
-Push the motor plug into the socket on the ULN2003 module. The plug fits one way.
+Caution: turn off the power before you connect or disconnect a cell. The dock
+pins touch in a random order. A data pin that touches before ground can damage
+the MCP23017.
 
-Two warnings apply:
+### 2. Flash the firmware
 
-- The ground connection between the ESP32 and the driver is essential. Without it,
-  the driver cannot read the control signals.
-- Connect the hall sensor to `3V3`, not to `5V`. A 5 V signal on `GPIO 34` damages
-  the ESP32.
+1. Install the Arduino IDE and the Espressif ESP32 board package.
+2. Copy `firmware/bench_wifi/secrets.example.h` to `secrets.h`. Enter the WiFi
+   name, the WiFi password and an upload password.
+3. Open `firmware/bench_wifi/bench_wifi.ino`. Select **ESP32 Dev Module**. Upload.
+4. Open `http://braillix.local` on a device in the same network.
 
-An external 5 V supply is optional for a bench test. The USB cable gives enough
-current for one motor. Do not connect an external supply and the USB cable to the
-same rail.
+### 3. Calibrate
 
-### 2. Prepare the Arduino IDE
+1. Look at the cell. Tick the dots that are up in **Quick calibrate**.
+2. Push **These are up: calibrate**.
+3. Push **ALL UP**. All six dots must come up. Push **ALL DOWN**. All six dots must
+   go down.
 
-1. Install the Arduino IDE.
-2. Open **File > Preferences**.
-3. Add this URL to **Additional boards manager URLs**:
-   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
-4. Open **Tools > Board > Boards Manager**.
-5. Search for `esp32`. Install the Espressif package.
-6. Open **Tools > Manage Libraries**.
-7. Search for `AccelStepper`. Install it.
+The firmware saves the cam position after each move. Do not turn the cam by
+hand while the power is off.
 
-### 3. Set the board options
+### 4. Rebuild a part
 
-Open the **Tools** menu. Set these options.
-
-| Option | Value |
-|---|---|
-| Board | ESP32 Dev Module |
-| Port | your COM port, or your `/dev/tty` port |
-| Partition Scheme | **Huge APP (3MB No OTA/1MB SPIFFS)** |
-
-The partition scheme matters. The default scheme gives the sketch 1.25 MB only.
-The sketch needs more, because it includes the WiFi stack and the Bluetooth stack.
-The `Huge APP` scheme gives 3 MB. The sketch does not use a filesystem, and it does
-not use wireless upload, so this scheme costs nothing.
-
-### 4. Flash the firmware
-
-1. Open `firmware/braille_cell/braille_cell.ino`.
-2. Press **Upload**.
-3. Hold the **BOOT** button if the upload stops at `Connecting...`.
-4. Open **Tools > Serial Monitor**.
-5. Set the speed to **115200 baud**.
-6. Set the line ending to **Newline**.
-
-### 5. Drive the cell
-
-The board searches for the homing magnet at start. It reports that no magnet is
-present when no disc is on the shaft. This report is correct, and motion still
-works.
-
-Type a letter or a word, and press Enter. The motor turns to each character.
-
-These commands are also available:
-
-| Command | Action |
-|---|---|
-| `!spin` | Turn one full revolution |
-| `!home` | Search for the homing magnet again |
-| `!zero` | Set the current position to zero |
-| `!hall` | Print the hall sensor reading |
-| `!speed V A` | Set the maximum speed and the acceleration |
-| `!gap MS` | Set the pause between letters |
-
-The sketch also defines an access point name and password near the top of the
-file. Change both values before any public demonstration.
-
-### 6. Rebuild the printable files
-
-Install the OpenSCAD nightly build to change the design. Then export and check every
-current part from the project root:
-
-    python tools/build_current_muscle.py
-    python tools/check_current_muscle.py
-
-### 6b. Rebuild the images in this file
-
-Both pictures come from the CAD, not from a drawing program. Regenerate them after
-any change to the mechanism, or they become wrong without any warning.
-
-    cd renders
-    openscad -D only=\"cam\"           -o /tmp/b/cam.stl           readme_mechanism.scad
-    openscad -D only=\"linkages_down\" -o /tmp/b/linkages_down.stl readme_mechanism.scad
-    openscad -D only=\"linkage_up\"    -o /tmp/b/linkage_up.stl    readme_mechanism.scad
-    openscad -D only=\"insert\"        -o /tmp/b/insert.stl        readme_mechanism.scad
-
-    blender -b -P blender_mechanism.py -- /tmp/b ../docs/img/mechanism.png 220 0 hero
-    blender -b -P blender_mechanism.py -- /tmp/b ../docs/img/dot_raised.png 220 0 dot
-
-The Blender step uses the GPU if one is present. It falls back to the processor
-otherwise, and takes longer.
-
-### 7. Run the simulator on your own machine
-
-The simulator needs a web server. A browser blocks the 3D model over a `file://`
-address.
-
-    cd sim/3d
-    python -m http.server 8777
-
-Then open `http://localhost:8777/`.
-
----
-
-## Status
-
-The mechanism is under test. The motor, the driver, the wiring and the character
-encoding all work. The cam and the linkages are in revision. The `docs/` directory
-records each open item, and each measurement that supports it.
+Install the OpenSCAD nightly build. Open a file in `hardware/scad/` and export it
+as STL. The FDM parts share their dimensions through `mech_layout.scad`.
