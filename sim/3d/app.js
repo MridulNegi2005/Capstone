@@ -333,7 +333,7 @@ const PETG = { metalness: 0, roughness: 0.62, clearcoat: 0.08, clearcoatRoughnes
 const RESIN = { metalness: 0, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.35 };
 const FINISH = {
   cam:              { ...RESIN, color: 0xb4b9bf, roughness: 0.3, clearcoat: 0.45 },
-  dot_insert:       { ...RESIN, color: 0xf2efe8 },
+  dot_insert:       { ...PETG, color: 0x454b53, sheenColor: 0x9aa3ad },   // resin, but drawn like the top plate
   nav_buttons:      { ...RESIN, color: 0xece7dc },
   top_plate:        { ...PETG, color: 0x454b53, sheenColor: 0x9aa3ad },   // same PETG as the box
   outer_box:        { ...PETG, color: 0x454b53, sheenColor: 0x9aa3ad },
