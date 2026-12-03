@@ -335,7 +335,7 @@ const FINISH = {
   cam:              { ...RESIN, color: 0xb4b9bf, roughness: 0.3, clearcoat: 0.45 },
   dot_insert:       { ...RESIN, color: 0xf2efe8 },
   nav_buttons:      { ...RESIN, color: 0xece7dc },
-  top_plate:        { ...PETG, color: 0xe4dfd4, sheenColor: 0xffffff },
+  top_plate:        { ...PETG, color: 0x454b53, sheenColor: 0x9aa3ad },   // same PETG as the box
   outer_box:        { ...PETG, color: 0x454b53, sheenColor: 0x9aa3ad },
   pod_shell:        { ...PETG, color: 0x454b53, sheenColor: 0x9aa3ad },
   pod_lid:          { ...PETG, color: 0x50575f, sheenColor: 0x9aa3ad },
