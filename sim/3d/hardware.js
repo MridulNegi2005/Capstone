@@ -13,10 +13,17 @@
 // Chrome and Edge only, and only from https:// or localhost. Both true for us.
 // =====================================================================
 
-const BAUD = 115200;           // matches Serial.begin() in braille_cell.ino
-const PROMPT = '>';            // the firmware prints "> " when it is ready again
-const MOVE_TIMEOUT = 6000;     // a full 360deg at vmax 1000 is about 4s
-const BOOT_TIMEOUT = 12000;    // open() resets the ESP32; setup() homes first
+const BAUD = 115200;           // matches Serial.begin() in bench_wifi.ino
+const PROMPT = '>';            // the firmware prints a ">" line when it is ready again
+const MOVE_TIMEOUT = 6000;     // half a turn at 1000 us/step is about 2s
+// open() resets the ESP32. bench_wifi then tries the home WiFi for up to 15s
+// before it starts its own access point - which is what happens at a demo,
+// away from that network - so the first prompt can take ~17s.
+const BOOT_TIMEOUT = 25000;
+// A prompt is a line that is only ">". The firmware logs every action to the
+// same port, so "any > anywhere" let a log line that contained one release the
+// next command while the motor was still turning.
+const isPrompt = t => t.trim() === PROMPT;
 
 export const supported = () => 'serial' in navigator;
 
@@ -84,12 +91,14 @@ export class Cell {
           if (done) break;
           const text = dec.decode(value, { stream: true });
           this.rxBuffer += text;
-          // surface complete lines, keep the tail (the bare "> " prompt has no \n)
+          // surface complete lines, keep the tail. braille_cell printed a bare
+          // "> " with no newline, bench_wifi prints ">" on its own line; both count.
           const lines = this.rxBuffer.split('\n');
           this.rxBuffer = lines.pop();
-          lines.forEach(l => l.trim() && this.onLog(l.trim()));
-          if (this.rxBuffer.includes(PROMPT)) {
-            this.rxBuffer = '';
+          let prompts = lines.filter(isPrompt).length;
+          lines.forEach(l => l.trim() && !isPrompt(l) && this.onLog(l.trim()));
+          if (isPrompt(this.rxBuffer)) { this.rxBuffer = ''; prompts++; }
+          for (; prompts > 0; prompts--) {
             const w = this.waiters.shift();
             if (w) w.resolve();
           }
