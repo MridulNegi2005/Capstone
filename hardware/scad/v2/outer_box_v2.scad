@@ -55,6 +55,9 @@ module outer_box_v2() {
             translate([s > 0 ? inner / 2 - 0.01 : -inner / 2 - groove_d, -groove_l / 2, groove_z0])
                 cube([groove_d + 0.01, groove_l, wall_h]);
         }
+        // dock magnets, 8 x 1 mm, two per pogo face beside the window (same pockets as the v1 box and the pod)
+        if (dock_use_separate_magnets) for (s = [-1, 1], my = [-dock_mag_y, dock_mag_y])
+            translate([s * (shell / 2 + 0.01), my, dock_mag_z]) teardrop_magnet_pocket(-s);
         front_chevron_groove();
     }
     for (sx = [-1, 1], sy = [-1, 1]) difference() {
