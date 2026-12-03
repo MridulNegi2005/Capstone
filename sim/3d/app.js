@@ -252,8 +252,11 @@ function buildScene() {
   key.shadow.mapSize.set(2048, 2048);
   const d = 85;    // the part is 68mm; a 240mm frustum spent 2/3 of the map on air
   Object.assign(key.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: 20, far: 460 });
-  key.shadow.bias = -0.0012;
-  key.shadow.normalBias = 0.15;   // FrontSide lets this come way down
+  // Shadow acne: at 0.15 the map's own depth error showed as fine lines that
+  // crawled over flat faces (magnets, pins, the sled) while the camera moved.
+  // Push the lookup out along the normal instead of biasing depth harder.
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.45;
   key.shadow.radius = 3;
   scene.add(key);
 

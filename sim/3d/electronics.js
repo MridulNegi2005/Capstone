@@ -118,14 +118,15 @@ function mats() {
 const box = (w, d, h, m, pos, name) => {
   const o = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), m);
   o.position.set(...pos); if (name) o.name = name;
-  o.castShadow = o.receiveShadow = true;
+  // parts this small add nothing to the shadow and only feed acne
+  o.castShadow = Math.max(w, d, h) > 3; o.receiveShadow = true;
   return o;
 };
 const cyl = (dia, h, m, pos, name, seg = 24, rotX = 0) => {
   const o = new THREE.Mesh(new THREE.CylinderGeometry(dia / 2, dia / 2, h, seg), m);
   o.rotation.x = rotX || Math.PI / 2;          // default: cylinder axis -> Z
   o.position.set(...pos); if (name) o.name = name;
-  o.castShadow = o.receiveShadow = true;
+  o.castShadow = Math.max(dia, h) > 3; o.receiveShadow = true;
   return o;
 };
 
