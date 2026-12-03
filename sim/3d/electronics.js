@@ -150,7 +150,7 @@ function hollowShell(L, W, H, wall, floor, mat, skipPlusX) {
 const smd0805 = (m, pos, mat) => {
   const g = new THREE.Group();
   g.add(box(2.0, 1.25, 0.5, mat, [0, 0, 0.25]));
-  for (const s of [-1, 1]) g.add(box(0.4, 1.25, 0.52, m.solder, [s * 0.8, 0, 0.26]));
+  for (const s of [-1, 1]) g.add(box(0.4, 1.31, 0.54, m.solder, [s * 0.8, 0, 0.27]));   // wider than the body: equal sides z-fight
   g.position.set(...pos);
   return g;
 };
@@ -169,7 +169,7 @@ const dip = (m, pins, pos, name) => {
 const electrolytic = (m, dia, h, pos) => {
   const g = new THREE.Group();
   g.add(cyl(dia, h, m.capElec, [0, 0, h / 2], null, 16));
-  g.add(cyl(dia * 0.85, 0.3, m.solder, [0, 0, h - 0.15], null, 16));
+  g.add(cyl(dia * 0.85, 0.3, m.solder, [0, 0, h - 0.1], null, 16));   // 0.05 proud of the can top
   g.position.set(...pos);
   return g;
 };
