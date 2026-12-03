@@ -72,9 +72,11 @@ function mats() {
   if (M.pcbBlue) return M;
   const pbr = (color, metalness, roughness, extra = {}) =>
     new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
-  M.pcbBlue   = pbr(0x1b4b8f, 0.15, 0.55);
+  const mask = (color) => new THREE.MeshPhysicalMaterial({ color, metalness: 0.05,
+    roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 });
+  M.pcbBlue   = mask(0x1b4b8f);
   M.pcbFr4    = pbr(0x9c8862, 0.05, 0.72);   // bare perfboard, no soldermask
-  M.pcbBlack  = pbr(0x14161c, 0.15, 0.55);
+  M.pcbBlack  = mask(0x16181e);
   M.shellPETG = pbr(0x5a6b7c, 0.05, 0.75, { transparent: true, opacity: 1 });
   M.tin       = pbr(0xc8ccd2, 0.60, 0.46);
   M.gold      = pbr(0xd6b45a, 0.62, 0.42);
@@ -95,7 +97,7 @@ function mats() {
   // something spinning under the motor. Rougher and less metallic kills it.
   M.solder    = pbr(0xb9bcc2, 0.55, 0.52);
   M.crystal   = pbr(0xd9dde3, 0.60, 0.44);
-  M.magnet    = pbr(0xb8bcc4, 0.60, 0.46);
+  M.magnet    = pbr(0xe6e9ec, 0.45, 0.3);    // nickel: half metal, so a side face does not mirror the dark floor
   M.wire = {
     red:    pbr(0xd93b3b, 0.02, 0.42), black: pbr(0x1b1c20, 0.02, 0.45),
     yellow: pbr(0xe0bf34, 0.02, 0.42), green: pbr(0x3aa757, 0.02, 0.42),
@@ -759,8 +761,13 @@ export function buildBrainPod(printed) {
 // leads stripped and the output shaft landed on the origin. Falls back to the
 // procedural can if it is missing.
 export function buildCellElectronics(realMotor) {
-  const m = mats(), g = new THREE.Group();
-  g.name = 'cell_electronics';
+  const m = mats(), root = new THREE.Group();
+  root.name = 'cell_electronics';
+  // The Electronics button hides only the innards. The dock connectors and
+  // magnets sit in the walls and are always on show, as on the pod.
+  const g = new THREE.Group(); g.name = 'cell_innards';
+  const dock = new THREE.Group(); dock.name = 'cell_dock';
+  root.add(g, dock);
 
   // Each board is drawn flat (long edge along x, short along y, parts +z) and
   // stood on its long edge here by naming where those three axes end up.
@@ -803,25 +810,26 @@ export function buildCellElectronics(realMotor) {
   pads.name = 'pogo_pads';
   pads.rotation.set(0, Math.PI, 0);          // mating direction -> -X
   pads.position.set(-CELL.length / 2, 0, POD.pogo.z);
-  g.add(pads);
+  dock.add(pads);
 
   const outPins = pogoConnector(true);
   outPins.name = 'pogo_out';
   outPins.position.set(CELL.length / 2, 0, POD.pogo.z);
-  g.add(outPins);
+  dock.add(outPins);
 
-  // the cell's mating magnets, flush with its -X face and polarised to attract
+  // mating magnets, flush with both dock faces, polarised to attract
   const cellMagnets = new THREE.Group(); cellMagnets.name = 'cell_magnets';
-  for (const y of POD.mag.ys) {
-    const mag = cyl(POD.mag.dia, 1.2, m.magnet,
-      [-CELL.length / 2 + 0.6, y, POD.mag.z], null, 20);
-    mag.rotation.set(0, 0, Math.PI / 2);
-    cellMagnets.add(mag);
-  }
-  g.add(cellMagnets);
+  for (const sx of [-1, 1])
+    for (const y of POD.mag.ys) {
+      const mag = cyl(POD.mag.dia, 1.2, m.magnet,
+        [sx * (CELL.length / 2 - 0.6), y, POD.mag.z], null, 20);
+      mag.rotation.set(0, 0, Math.PI / 2);
+      cellMagnets.add(mag);
+    }
+  dock.add(cellMagnets);
 
   g.add(cellHarness());
-  return g;
+  return root;
 }
 
 // ============================================ what each piece actually is

@@ -113,7 +113,7 @@ const MAX_UNITS = 4;
 let units = [];                   // [{root, elec, linkages, cam, deg, target, move}]
 let selectedCell = 0;
 let unitTemplate = null;          // the loaded GLB scene, cloned per unit
-let running = true, xray = false, elec = false, speed = 1;
+let running = true, xray = false, elec = true, speed = 1;
 let cell = null, hwBusy = false;      // the real hardware, over Web Serial
 let move = null;                      // the active trapezoid, or null when parked
 
@@ -326,6 +326,36 @@ function makeEnvironment(renderer, scene) {
 // the electronics look photographed in different rooms.
 const ENV_INTENSITY = 1.0;
 
+// Plastic finishes. Only the metal parts reflect; printed PETG is satin with a
+// soft sheen on the layer surface, resin is smoother with a faint clear coat.
+// Values stay low on purpose: a mirror finish on plastic reads as fake.
+const PETG = { metalness: 0, roughness: 0.62, clearcoat: 0.08, clearcoatRoughness: 0.6, sheen: 0.25, sheenRoughness: 0.8 };
+const RESIN = { metalness: 0, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.35 };
+const FINISH = {
+  cam:              { ...RESIN, color: 0xb4b9bf, roughness: 0.3, clearcoat: 0.45 },
+  dot_insert:       { ...RESIN, color: 0xf2efe8 },
+  nav_buttons:      { ...RESIN, color: 0xece7dc },
+  top_plate:        { ...PETG, color: 0xe4dfd4, sheenColor: 0xffffff },
+  outer_box:        { ...PETG, color: 0x454b53, sheenColor: 0x9aa3ad },
+  pod_shell:        { ...PETG, color: 0x454b53, sheenColor: 0x9aa3ad },
+  pod_lid:          { ...PETG, color: 0x50575f, sheenColor: 0x9aa3ad },
+  base_plate:       { ...PETG, color: 0x7d838b, sheenColor: 0xc9ced4 },
+  comb:             { ...PETG, color: 0xa7adb4, sheenColor: 0xdfe3e7 },
+  finger_sheet:     { ...PETG, color: 0xc7893c, sheenColor: 0xffd59a, roughness: 0.55 },
+  electronics_sled: { ...PETG, color: 0x5f666f, sheenColor: 0xb4bbc3 },
+  pogo_yoke:        { ...PETG, color: 0x9aa1aa, sheenColor: 0xdde1e5 },
+  yoke_frame:       { ...PETG, color: 0x737a83, sheenColor: 0xc4c9cf },
+  pod_switch_bar:   { ...PETG, color: 0x8b929b, sheenColor: 0xd2d6db },
+  pod_switches:     { metalness: 0.15, roughness: 0.5, color: 0x1f2126 },
+};
+
+function finish(old, f) {
+  const m = new THREE.MeshPhysicalMaterial({ ...f, side: THREE.FrontSide,
+    envMapIntensity: f.metalness > 0.1 ? ENV_INTENSITY : 0.7 });
+  old.dispose();
+  return m;
+}
+
 function applyMaterials(obj) {
   obj.traverse(o => {
     if (!o.isMesh) return;
@@ -352,26 +382,12 @@ function applyMaterials(obj) {
       m.roughness = 0.26;
       m.color.set(0xd3d7dc);
       m.envMapIntensity = ENV_INTENSITY;
-    } else if (n === 'cam') {
-      m.metalness = 0.65; m.roughness = 0.28; m.color.set(0xb9bec4);
-      m.envMapIntensity = ENV_INTENSITY;
     } else if (n.startsWith('motor')) {
       m.metalness = 0.55; m.roughness = 0.5; m.envMapIntensity = ENV_INTENSITY;
-    } else if (n === 'base_plate' || n === 'yoke_frame') {
-      m.metalness = 0.10; m.roughness = 0.74; m.color.set(0x8e939a);
-      m.envMapIntensity = ENV_INTENSITY;
-    } else if (n === 'electronics_sled' || n === 'pogo_yoke') {
-      m.metalness = 0.05; m.roughness = 0.7; m.color.set(n === 'pogo_yoke' ? 0xa9b0b8 : 0x737a83);
-      m.envMapIntensity = ENV_INTENSITY;
-    } else if (n === 'pod_shell' || n === 'pod_lid') {
-      // the pod fell through every branch and kept its baked colour, which is
-      // half of why the two enclosures never looked like the same product
-      m.metalness = 0.0; m.roughness = 0.66; m.color.set(0x646b73);
-      m.envMapIntensity = ENV_INTENSITY;
-    } else if (XRAY_PARTS.includes(n)) {
-      m.metalness = 0.0; m.roughness = 0.62; m.color.set(0x4a5057);
-      m.envMapIntensity = ENV_INTENSITY;
-      o.userData.opaque = { opacity: 1, transparent: false };
+    } else if (FINISH[n]) {
+      o.material = finish(m, FINISH[n]);
+      if (XRAY_PARTS.includes(n)) o.userData.opaque = { opacity: 1, transparent: false };
+      return;
     }
     m.needsUpdate = true;
   });
@@ -458,17 +474,19 @@ async function buildElectronics(glbScene) {
     if (o) { o.visible = false; glbMotor.push(o); }
   }
 
-  cellElec.visible = false;                 // the cell's innards start hidden
+  innards(cellElec).visible = elec;
   pod.visible = true;                       // the pod itself never hides
   buildHotspots();
 }
+
+const innards = g => g.getObjectByName('cell_innards') || g;
 
 function setElectronics(on) {
   elec = on;
   // The pod is a brick sitting next to the cell, not something buried inside it,
   // so it stays on screen whatever this toggle says. Only the cell's own innards
   // are hidden behind it.
-  units.forEach(u => { if (u.elec) u.elec.visible = on; });
+  units.forEach(u => { if (u.elec) innards(u.elec).visible = on; });
   glbMotor.forEach(o => o.visible = false);       // never show the placeholder again
   $('btnElec').classList.toggle('on', on);
   $('btnElec').setAttribute('aria-pressed', String(on));
@@ -1119,7 +1137,7 @@ function addUnit() {
   if (k) {
     u.elec = cellElec.clone(true);
     u.elec.position.x = k * CELL_PITCH;
-    u.elec.visible = elec;
+    innards(u.elec).visible = elec;
     scene.add(u.elec);
     // the clone must match whatever X-ray state the page is already in
     root.traverse(c => { if (c.isMesh) c.castShadow = !xray; });
