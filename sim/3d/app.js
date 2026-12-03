@@ -357,8 +357,11 @@ function applyMaterials(obj) {
       m.envMapIntensity = ENV_INTENSITY;
     } else if (n.startsWith('motor')) {
       m.metalness = 0.55; m.roughness = 0.5; m.envMapIntensity = ENV_INTENSITY;
-    } else if (n === 'base_plate' || n === 'mid_plate' || n === 'hall_retainer') {
+    } else if (n === 'base_plate' || n === 'yoke_frame') {
       m.metalness = 0.10; m.roughness = 0.74; m.color.set(0x8e939a);
+      m.envMapIntensity = ENV_INTENSITY;
+    } else if (n === 'electronics_sled' || n === 'pogo_yoke') {
+      m.metalness = 0.05; m.roughness = 0.7; m.color.set(n === 'pogo_yoke' ? 0xa9b0b8 : 0x737a83);
       m.envMapIntensity = ENV_INTENSITY;
     } else if (n === 'pod_shell' || n === 'pod_lid') {
       // the pod fell through every branch and kept its baked colour, which is
@@ -486,8 +489,12 @@ const MECH_INFO = [
    'One per dot. A foot rides the cam track; when it meets a raised section the guided linkage slides upward and pushes its dot up 0.5mm through the reading surface.'],
   ['finger_sheet', 'FINGER SHEET (PETG)',
    'The return spring, printed. A flat sheet under the top plate with one flexible tongue resting on each arm: the cam pushes an arm up, and its tongue pushes it back down. It replaced six coil springs that dragged on the turning cam like brake pads: they needed about 85 mN*m from a motor that gives about 30. The sheet needs about 11.'],
-  ['hall_retainer', 'HALL RETAINER',
-   'A small screw-on plate under the base plate that holds the Hall sensor in its pocket, facing the magnet in the cam above it.'],
+  ['electronics_sled', 'ELECTRONICS SLED (PETG)',
+   'One printed tray on the box floor. A cup grips the motor can, the MCP23017 lies flat under the motor, and the ULN2003 stands against the back wall. Four columns carry the yoke frame.'],
+  ['pogo_yoke', 'POGO YOKE (PETG, x2)',
+   'Two spring-arm carriers, one for each dock connector. The arms are preloaded, so each connector is held hard in its wall pocket. A tail window takes only the pin tails, so a connector cannot go in backwards.'],
+  ['yoke_frame', 'YOKE FRAME (PETG)',
+   'A frame on the four sled columns, under the base plate. It locks the yoke shelves and holds the Hall sensor under the path of the cam magnet.'],
   ['top_plate', 'READING SURFACE',
    'What the finger touches. Braille pitch is SQUARE - 2.6mm between rows AND between the two columns. A cell looks tall because it is 2 columns by 3 rows, not because the pitch is uneven.'],
 ];

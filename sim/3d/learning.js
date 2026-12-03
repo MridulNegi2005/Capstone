@@ -1,33 +1,38 @@
 // Public learning layer. The scene adapter keeps camera/material ownership in app.js.
 const REPO = 'https://github.com/MridulNegi2005/Capstone';
-const cad = (id, title, text, file, mesh = file, pod = 'muscle') => ({id, title, text, pod,
-  source: `cad/scad/${file}.scad`, ...(mesh ? {mesh:`cad/stl/${mesh}.stl`} : {})});
+// Printed parts link to their OpenSCAD source and print STL in hardware/.
+// Bought parts (motor, boards, connectors, magnets, wires) have no files.
+const printed = (id, title, text, scad, stl, pod = 'muscle') =>
+  ({id, title, text, pod, source: `hardware/scad/${scad}.scad`, mesh: `hardware/stl/${stl}.stl`});
+const bought = (id, title, text, pod = 'muscle') => ({id, title, text, pod, bought: true});
 export const PARTS = [
-  cad('outer_box','Enclosure','The shell holds the character cell and its docking interfaces.','outer_box'),
-  cad('top_plate','Top plate / lid','The top plate surrounds the recessed six-dot reading surface.','top_plate'),
-  cad('dot_insert','Reading insert','The insert guides the six tactile dots at the reading surface.','dot_insert'),
-  cad('base_plate','Base plate','Supports the mechanism above the motor and locates the Hall sensor.','base_plate'),
-  cad('cam','Cam disc','Six tracks select the six-dot pattern at each of 64 angular positions.','braille_cam'),
-  cad('comb','Linkage guide','The comb keeps the followers aligned while allowing vertical motion.','linkage_comb'),
-  ...Array.from({length:6}, (_,i) => cad(`linkage_${i+1}`,`Dot ${i+1} arm`,'A foot follows its cam track; the guided arm slides vertically to raise and lower this dot.',`arm_${i+1}`)),
-  cad('finger_sheet','Finger sheet','A printed PETG sheet under the top plate. One flexible tongue presses on each arm and returns its dot down. It replaces six coil springs.','finger_sheet'),
-  cad('hall_retainer','Hall sensor retainer','Two screws hold this plate under the base plate. It keeps the Hall sensor in its pocket.','hall_retainer'),
-  cad('stepper','Stepper motor','One motor rotates the cam to choose the complete dot pattern.','motor_spec',null),
-  cad('uln2003','Motor driver and carrier','The socketed ULN2003AN switches current to the motor coils. Its carrier sits beside the motor.','electronics_spec',null),
-  cad('hall','Hall sensor','The sensor detects the cam magnet to establish a reference position.','hall_interface',null),
-  cad('mcp23017','I/O expander','The MCP23017 board changes the two-wire bus from the dock into the four motor coil signals. It also reads the Hall sensor.','electronics_envelopes',null),
-  cad('pogo_pads','Input dock connector','Flat contacts receive power and communication from the preceding box.','dock_interface',null),
-  cad('pogo_out','Output dock connector','Spring contacts connect this cell to the next one in the row.','dock_interface',null),
-  cad('cell_magnets','Dock magnets','Two magnets beside the connector help retain the docked joint.','dock_interface',null),
-  {id:'cell_wiring',title:'Cell wiring',text:'The wiring connects the dock interface, driver, motor and Hall sensor.',pod:'muscle',source:'sim/3d/electronics.js'},
-  cad('pod_shell','Enclosure','The brain pod houses the controller and power input.','esp32_pod_shell','esp32_pod_shell','brain'),
-  cad('pod_lid','Top lid','The removable lid closes the controller pod.','esp32_pod_lid','esp32_pod_lid','brain'),
-  cad('esp32','ESP32 controller','The controller translates text into commands for the Braille mechanism.','esp32_pod_params',null,'brain'),
-  cad('pod_headers','Controller headers','Two socket strips support the removable controller board.','esp32_pod_params',null,'brain'),
-  cad('dc_jack','Power inlet','The barrel jack brings power into the controller pod.','esp32_pod_params',null,'brain'),
-  cad('pogo_pins','Dock connector','This connector meets the first muscle pod.','dock_interface',null,'brain'),
-  cad('pod_magnets','Dock magnets','Magnets help hold the controller and first muscle pod together.','dock_interface',null,'brain'),
-  {id:'pod_wiring',title:'Controller wiring',text:'The wiring connects the controller, power inlet and dock.',pod:'brain',source:'sim/3d/electronics.js'},
+  printed('outer_box','Enclosure','The shell holds the character cell and its docking interfaces.','v2/outer_box_v2','petg/outer_box_v2'),
+  printed('top_plate','Top plate / lid','The top plate surrounds the recessed six-dot reading surface.','top_plate','petg/top_plate'),
+  printed('dot_insert','Reading insert','The insert guides the six tactile dots at the reading surface.','dot_insert','resin/dot_tile'),
+  printed('base_plate','Base plate','Supports the mechanism above the motor.','base_plate','petg/base_plate'),
+  printed('cam','Cam disc','Six tracks select the six-dot pattern at each of 64 angular positions.','braille_cam','resin/cam'),
+  printed('comb','Linkage guide','The comb keeps the followers aligned while allowing vertical motion.','linkage_comb','petg/comb'),
+  ...Array.from({length:6}, (_,i) => printed(`linkage_${i+1}`,`Dot ${i+1} arm`,'A foot follows its cam track; the guided arm slides vertically to raise and lower this dot.',`arm_${i+1}`,`resin/arm_${i+1}`)),
+  printed('finger_sheet','Finger sheet','A printed PETG sheet under the top plate. One flexible tongue presses on each arm and returns its dot down. It replaces six coil springs.','finger_sheet','petg/finger_sheet'),
+  printed('electronics_sled','Electronics sled','One printed tray on the box floor. It holds the motor can, the MCP23017 under the motor and the ULN2003 against the back wall.','v2/electronics_sled_v2','petg/electronics_sled_v2'),
+  printed('pogo_yoke','Pogo yoke','Two spring-arm carriers hold the dock connectors hard in their wall pockets.','v2/pogo_yoke_v2','petg/pogo_yoke_v2'),
+  printed('yoke_frame','Yoke frame','A frame on the sled columns. It locks the yoke and holds the Hall sensor under the cam magnet path.','v2/electronics_sled_v2','petg/yoke_frame_v2'),
+  bought('stepper','Stepper motor','One 28BYJ-48 motor rotates the cam to choose the complete dot pattern.'),
+  bought('uln2003','Motor driver','The ULN2003 module switches current to the motor coils. It stands against the back wall.'),
+  bought('hall','Hall sensor','The sensor detects the cam magnet to establish a reference position.'),
+  bought('mcp23017','I/O expander','The MCP23017 board changes the two-wire bus from the dock into the four motor coil signals. It lies flat under the motor.'),
+  bought('pogo_pads','Input dock connector','Flat contacts receive power and communication from the preceding box.'),
+  bought('pogo_out','Output dock connector','Spring contacts connect this cell to the next one in the row.'),
+  bought('cell_magnets','Dock magnets','Two magnets beside the connector help retain the docked joint.'),
+  bought('cell_wiring','Cell wiring','The wiring connects the dock interface, driver, motor and Hall sensor.'),
+  printed('pod_shell','Enclosure','The brain pod houses the controller and power input.','esp32_pod_shell','petg/brain_pod_shell','brain'),
+  printed('pod_lid','Top lid','The removable lid closes the controller pod.','esp32_pod_lid','petg/brain_pod_lid','brain'),
+  bought('esp32','ESP32 controller','The controller translates text into commands for the Braille mechanism.','brain'),
+  bought('pod_headers','Controller headers','Two socket strips support the removable controller board.','brain'),
+  bought('dc_jack','Power inlet','The barrel jack brings power into the controller pod.','brain'),
+  bought('pogo_pins','Dock connector','This connector meets the first muscle pod.','brain'),
+  bought('pod_magnets','Dock magnets','Magnets help hold the controller and first muscle pod together.','brain'),
+  bought('pod_wiring','Controller wiring','The wiring connects the controller, power inlet and dock.','brain'),
 ];
 
 export function fileLinks(container, part) {
@@ -38,7 +43,10 @@ export function fileLinks(container, part) {
   };
   if (part?.source) add('View editable CAD', `${REPO}/blob/main/${part.source}`);
   if (part?.mesh) add('Download STL', `${REPO}/raw/refs/heads/main/${part.mesh}`);
-  if (!part?.source) add('Browse source files', `${REPO}/tree/main/cad`);
+  if (part?.bought) {
+    const n = document.createElement('span'); n.className = 'bought-note';
+    n.textContent = 'Bought part. There is no print file.'; container.append(n);
+  }
 }
 
 const LESSONS = [

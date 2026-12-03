@@ -33,32 +33,31 @@ const CELL = { length: 68, width: 68, height: 58 };    // outer_box shell_height
 export const MOTOR = {
   dia: 28.1, height: 19.0, xOffset: -7.5,
   shaftDia: 5.0, shaftLen: 9.5, earSpan: 34.7, earW: 7.0, earT: 1.0,
-  bossDia: 9.0, bossH: 2.0,   // raised ring at the shaft base; the hub stops on it
-  // TALL BOX. The motor HANGS from the base plate now - its shaft boss seats on
-  // the bottom of the cam hub - so the floor under it is free for the boards.
-  // electronics_envelopes.scad motor_env(): can 15.5..34.5.
-  seatZ: 15.5,
-  faceZ: 34.5,
+  bossDia: 9.0, bossH: 3.25,   // raised ring at the shaft base; the hub stops on it
+  // v2 sled (hardware/scad/v2/electronics_sled_v2.scad): the can sits in a cup
+  // at 14.1 and its 3.25 ring meets the cam hub at 36.5. The motor is turned 90
+  // degrees, so the body centre and the wire block are on -Y.
+  seatZ: 14.1,
+  faceZ: 33.25,
+  cy: -7.5,
 };
 
-// Bought boards in the tall-box frame, from cad/scad/electronics_envelopes.scad.
-// Both stand on a long edge in a slotted sled; the bottom 3mm of each board is
-// bare and held in the grooves.
-//
-// ULN2003 module: the common 35 x 32 board - the size is ASSUMED, not measured.
-// It stands in the plane x = 13.3 with its chip side facing +X, the wall.
+// Bought boards on the v2 sled (electronics_sled_v2.scad).
+// ULN2003 module, 35 x 32 MEASURED: stands in the plane y = 21.5 near the back
+// (+Y) wall, chip side toward the motor (-Y).
+const HALL = { x: 17.35, z: 40.9 - 1.55 };
 export const DRIVER = {
   pcbL: 35, pcbH: 32, pcbT: 1.6,
-  x: 13.3, seatZ: 5.2,
+  y: 21.5, seatZ: 6.6,
   front: 8.5,          // chip, LEDs, JST socket
   back: 2.0,           // solder joints
 };
-// 7Semi MCP23017 breakout (BO-10180): 31 x 20, published size. Stands in the
-// plane y = -23.26 with its parts facing -Y, the wall.
+// 7Semi MCP23017 breakout (BO-10180), 31 x 20: lies flat under the motor, parts
+// up, centred under the can.
 export const EXPANDER = {
   pcbL: 31, pcbH: 20, pcbT: 1.6,
-  y: -23.26, seatZ: 5.2,
-  front: 7.14 - 1.6,   // 7.14 tall including the JST
+  y: -7.5, z: 6.2,     // board underside
+  front: 5.54,
   back: 2.0,
 };
 
@@ -413,7 +412,7 @@ function pogoConnector(male = true) {
 // outside this and are small enough that the clearance covers them.
 const CAN_CLEAR = 1.9;
 const canKeepOut = () => ({
-  cx: MOTOR.xOffset,
+  cx: 0, cy: MOTOR.cy,
   r: MOTOR.dia / 2 + CAN_CLEAR,
   z0: MOTOR.seatZ - 0.4,
   z1: MOTOR.faceZ + 0.4,
@@ -432,12 +431,13 @@ const wrapPi = a => Math.atan2(Math.sin(a), Math.cos(a));
 const keepOuts = () => {
   const d = DRIVER, e = EXPANDER, g = 0.6;
   return [
-    { x0: d.x - d.pcbT / 2 - d.back - g, x1: d.x + d.pcbT / 2 + d.front + g,
-      y0: -d.pcbL / 2 - g, y1: d.pcbL / 2 + g, z0: d.seatZ - g, z1: d.seatZ + d.pcbH + g },
-    { x0: -e.pcbL / 2 - g, x1: e.pcbL / 2 + g,
-      y0: e.y - e.pcbT / 2 - e.front - g, y1: e.y + e.pcbT / 2 + e.back + g,
-      z0: e.seatZ - g, z1: e.seatZ + e.pcbH + g },
-    { x0: -25 - g, x1: -20 + g, y0: -8 - g, y1: 8 + g,
+    { x0: -d.pcbL / 2 - g, x1: d.pcbL / 2 + g,
+      y0: d.y - d.pcbT / 2 - d.front - g, y1: d.y + d.pcbT / 2 + d.back + g,
+      z0: d.seatZ - g, z1: d.seatZ + d.pcbH + g },
+    { x0: -e.pcbL / 2 + 1.5, x1: e.pcbL / 2 - 1.5,
+      y0: e.y - e.pcbH / 2 - g, y1: e.y + e.pcbH / 2 + g,
+      z0: e.z - e.back - g, z1: e.z + e.pcbT + e.front + g },
+    { x0: -8 - g, x1: 8 + g, y0: -25.5 - g, y1: -20 + g,
       z0: MOTOR.seatZ - g, z1: MOTOR.seatZ + 8 + g },
   ];
 };
@@ -470,15 +470,15 @@ function avoidBoxes(pts) {
 //      the surface at the bisecting angle, so the wire takes the short way
 //      round instead of through
 function avoidMotor(pts) {
-  const { cx, r, z0, z1 } = canKeepOut();
+  const { cx, cy, r, z0, z1 } = canKeepOut();
   const band = z => z > z0 && z < z1;
   const push = ([x, y, z]) => {
     if (!band(z)) return [x, y, z];
-    const dx = x - cx, d = Math.hypot(dx, y);
+    const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy);
     if (d >= r) return [x, y, z];
-    if (d < 1e-6) return [cx + r, 0, z];          // dead on the axis
+    if (d < 1e-6) return [cx + r, cy, z];         // dead on the axis
     const k = r / d;
-    return [cx + dx * k, y * k, z];
+    return [cx + dx * k, cy + dy * k, z];
   };
 
   const out = [];
@@ -490,8 +490,8 @@ function avoidMotor(pts) {
     if (!band(a[2]) && !band(b[2])) continue;
 
     // closest approach of segment a->b to the can axis
-    const ax = a[0] - cx, ay = a[1];
-    const vx = (b[0] - cx) - ax, vy = b[1] - ay;
+    const ax = a[0] - cx, ay = a[1] - cy;
+    const vx = (b[0] - cx) - ax, vy = (b[1] - cy) - ay;
     const L2 = vx * vx + vy * vy;
     if (L2 < 1e-9) continue;
     const t = Math.max(0, Math.min(1, -(ax * vx + ay * vy) / L2));
@@ -503,13 +503,13 @@ function avoidMotor(pts) {
     // can - measured 1.07mm of penetration. One point per ~30 degrees holds it
     // on the surface.
     const aa = Math.atan2(ay, ax);
-    const sweep = wrapPi(Math.atan2(b[1], b[0] - cx) - aa);
+    const sweep = wrapPi(Math.atan2(b[1] - cy, b[0] - cx) - aa);
     const n = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 6)));
     for (let k = 1; k <= n; k++) {
       const f = k / (n + 1);
       const ang = aa + sweep * f;
       out.push([cx + Math.cos(ang) * r * 1.05,
-                Math.sin(ang) * r * 1.05,
+                cy + Math.sin(ang) * r * 1.05,
                 a[2] + (b[2] - a[2]) * f]);
     }
   }
@@ -595,20 +595,19 @@ function cellHarness() {
   const NETCOL = { GND: W.black, '5V': W.red, SDA: W.blue, SCL: W.yellow };
   const cols = POGO_NET.map(n => NETCOL[n]);
   const FACE = -CELL.length / 2;                        // -34, the dock face
-  const FLOOR = 4.0;
   const d = DRIVER, e = EXPANDER;
   const dz = local => d.seatZ + d.pcbH / 2 + local;     // driver local y -> world z
-  // Driver header pins point +X, toward the wall, so the jumpers land on that
-  // side; the motor plug also enters from +X. Expander wires are soldered to
-  // its back, which faces the middle of the box.
-  const pinX = d.x + d.pcbT / 2 + 9.5;
-  const drvIn = i => [pinX, -15.5, dz(-9 + i * 2.54)];
-  const drvPwr = i => [pinX, -15.5, dz(4.7 + i * 2.54)];
-  const exBack = e.y + e.pcbT / 2 + 1.0;
-  const exPin = i => [-8.9 + i * 2.54, exBack, e.seatZ + e.pcbH - 2];
+  // The driver header pins are on its -X edge and point at the motor (-Y).
+  const pinY = d.y - d.pcbT / 2 - 9.5;
+  const drvIn = i => [-15.5, pinY, dz(-9 + i * 2.54)];
+  const drvPwr = i => [-15.5, pinY, dz(4.7 + i * 2.54)];
+  // The expander lies under the can. Its wires are soldered to pads on the two
+  // short edges, which the side windows of the motor cup leave open.
+  const exTop = e.z + e.pcbT + 0.3;
+  const exL = i => [-e.pcbL / 2 + 1.2, e.y - 8 + i * 2.3, exTop];
+  const exR = i => [e.pcbL / 2 - 1.2, e.y - 8 + i * 2.3, exTop];
 
-  // The motor hangs from the base plate now, so the floor underneath it is open
-  // and every run from the dock goes along it, under the can.
+  // dock -> driver power and dock -> expander bus, through the -X cup window
   let pwr = 0;
   for (let i = 0; i < POGO.pins; i++) {
     const y = pogoY(i);
@@ -616,55 +615,51 @@ function cellHarness() {
     const start = [FACE + POGO.wall - 0.2, y, POD.pogo.z];
     const run = power ? [
       start,
-      [FACE + 6, y, FLOOR + 3],
-      [-6, -6 + y * 0.4, FLOOR + 2],
-      [8, -19 + y * 0.2, FLOOR + 3],
-      [pinX + 2, -19.5, FLOOR + 6],
+      [-26.5, y * 0.5 + 1, POD.pogo.z - 1],
+      [-20, 5 + y * 0.3, dz(3)],
+      [-17, pinY - 1.5, dz(4.7 + pwr * 2.54)],
       drvPwr(Math.min(pwr++, 1)),
     ] : [
       start,
-      [FACE + 6, y, FLOOR + 3],
-      [-18, -14 + y * 0.3, FLOOR + 3],
-      [-12 + y, exBack + 1, e.seatZ + e.pcbH - 4],
-      exPin(POGO_NET[i] === 'SDA' ? 0 : 1),
+      [-26.5, y * 0.5 - 2, POD.pogo.z - 2],
+      [-20.5, e.y + y * 0.4, 9.5],
+      exL(POGO_NET[i] === 'SDA' ? 0 : 1),
     ];
     g.add(wire(run, cols[i], 0.85));
   }
 
-  // expander -> driver IN1..IN4, round the -Y end of the driver
+  // expander -> driver IN1..IN4, up the -X side to the header
   for (let i = 0; i < 4; i++)
     g.add(wire([
-      exPin(4 + i),
-      [6 + i, exBack + 1.2, e.seatZ + e.pcbH - 6],
-      [pinX + 1.5, -19.6, dz(-9 + i * 2.54)],
+      exL(4 + i),
+      [-19.5, e.y + 1 + i, 10],
+      [-19.5, 7 + i * 0.6, dz(-9 + i * 2.54) - 1],
+      [-17, pinY - 1.5, dz(-9 + i * 2.54)],
       drvIn(i),
     ], [W.green, W.orange, W.purple, W.white][i], 0.8));
 
-  // motor -> driver. The lead leaves the wire block on the -X side of the can,
-  // drops to the open floor, runs under the motor and round the +Y end of the
-  // driver, and plugs into the JST from the wall side.
+  // motor -> driver. The lead leaves the wire block on the -Y side, goes round
+  // the -X side of the can and plugs into the JST at the top of the driver.
   for (let i = 0; i < 5; i++) {
     const o = (i - 2) * 1.0;
     g.add(wire([
-      [-25.5, o * 1.4, MOTOR.seatZ + 4],
-      [-27, o, FLOOR + 4],
-      [-6, 6 + o, FLOOR + 3],
-      [8, 20 + o * 0.5, FLOOR + 5],
-      [24, 20 + o * 0.5, dz(4)],
-      [d.x + d.pcbT / 2 + 14.5, o * 1.6, dz(9.5)],
+      [o * 1.4, -25.5, MOTOR.seatZ + 4],
+      [-8 + o, -27, MOTOR.seatZ + 6],
+      [-19.5 + o * 0.3, -9, 27],
+      [-14 + o * 0.3, 10, 33],
+      [o * 1.6, 9.2, dz(9.5)],
     ], [W.blue, W.purple, W.yellow, W.orange, W.red][i], 0.8));
   }
 
-  // Hall legs -> the expander. The sensor sits in its pocket under the base
-  // plate; the legs drop straight down, clear of the can, to the open floor.
-  for (const [c, dy, i] of [[W.red, -1.27, 12], [W.black, 0, 13], [W.white, 1.27, 14]])
+  // Hall legs -> the expander. The sensor sits in the yoke frame under the base
+  // plate with its legs toward +X; the wires drop down the +X side.
+  for (const [c, dy, i] of [[W.red, -1.27, 0], [W.black, 0, 1], [W.white, 1.27, 2]])
     g.add(wire([
-      [dy, 17.35, 35.6],
-      [dy + 2, 20, 28],
-      [4 + dy, 18, FLOOR + 4],
-      [-2 + dy, -10, FLOOR + 4],
-      [i - 18, exBack + 1, e.seatZ + 4],
-      [i - 18, exBack, e.seatZ + 3],
+      [HALL.x + 4.5, dy, HALL.z],
+      [HALL.x + 6.5, dy - 1, HALL.z - 4],
+      [21, -3 + dy, 24],
+      [20, e.y + 2 + i, 10],
+      exR(i + 2),
     ], c, 0.8));
   return g;
 }
@@ -747,27 +742,29 @@ export function buildCellElectronics(realMotor) {
 
   const drv = uln2003();
   drv.name = 'uln2003';
-  stand(drv, Y, Z, X);                                  // parts face +X, the wall
-  drv.position.set(DRIVER.x, 0, DRIVER.seatZ + DRIVER.pcbH / 2);
+  stand(drv, X, Z, Y.clone().negate());                 // parts face -Y, the motor
+  drv.position.set(0, DRIVER.y, DRIVER.seatZ + DRIVER.pcbH / 2);
   g.add(drv);
 
   const mcp = mcp23017();
-  mcp.name = 'mcp23017';
-  stand(mcp, X, Z, Y.clone().negate());                 // parts face -Y, the wall
-  mcp.position.set(0, EXPANDER.y, EXPANDER.seatZ + EXPANDER.pcbH / 2);
+  mcp.name = 'mcp23017';                                // flat, parts up
+  mcp.position.set(0, EXPANDER.y, EXPANDER.z + EXPANDER.pcbT / 2);
   g.add(mcp);
 
   const mot = realMotor || stepper28byj();
   mot.name = 'stepper';
-  // the GLB already carries the 8mm body offset, the procedural one does not
-  mot.position.set(realMotor ? 0 : MOTOR.xOffset, 0, MOTOR.faceZ - MOTOR.height);
+  // Turned 90 degrees: the body offset and the wire block point -Y. The GLB
+  // has its origin on the shaft; the procedural one on the body centre.
+  mot.rotation.z = Math.PI / 2;
+  mot.position.set(0, realMotor ? 0 : MOTOR.cy, MOTOR.faceZ - MOTOR.height);
   g.add(mot);
 
-  // The A3144 sits in its pocket under the base plate, 40.6..42.2, held up by
-  // the screw-on retainer (electronics_envelopes / make_viewer).
+  // The A3144 lies in the seat of the yoke frame, under the cam magnet path,
+  // legs toward +X.
   const hall = hallSensor();
   hall.name = 'hall';
-  hall.position.set(0, 17.35, 41.4);
+  stand(hall, Y, Z.clone().negate(), X.clone().negate());
+  hall.position.set(HALL.x, 0, HALL.z);
   g.add(hall);
 
   // outer_box.scad cuts dock_pogo_cutout on BOTH walls, so a cell is female on
@@ -813,17 +810,17 @@ export const PART_INFO = [
   ['pod_shell', 'POD SHELL (PETG)',
    'The real printed part, straight from esp32_pod_shell.scad - 4mm walls, the USB service opening, the pogo recess, the magnet pockets and the slotted grille that keeps the WiFi antenna out of solid plastic.'],
   ['stepper', '28BYJ-48 STEPPER  (model: NandouTech, CC-BY)',
-   'The only moving actuator. 28mm can, 19mm tall, 4096 steps per turn. In the tall box it hangs from the base plate - its shaft boss seats on the bottom of the cam hub - which leaves the floor beneath it open for the two boards. The output shaft is offset 7.5mm from the body centre, and that offset drives the whole in-box layout.'],
+   'The only moving actuator. 28mm can, 19mm tall, 4096 steps per turn. A cup on the sled grips the can, and its shaft ring meets the bottom of the cam hub. The output shaft is offset 7.5mm from the body centre, so the motor is turned to put the body and its wire block toward the front (-Y).'],
   ['mcp23017', 'MCP23017 I/O EXPANDER (7Semi BO-10180)',
-   'Turns the two-wire I2C bus into the four coil lines and reads the Hall sensor, so every cell needs only power and I2C from the dock. 31x20mm, standing on its long edge against the -Y wall, parts facing the wall and its wires soldered to the back.'],
+   'Turns the two-wire I2C bus into the four coil lines and reads the Hall sensor, so every cell needs only power and I2C from the dock. 31x20mm, lying flat under the motor with its parts up, held on four pads and two hooks of the sled.'],
   ['uln2003', 'ULN2003 DRIVER MODULE',
-   'Darlington array. The expander cannot supply the motor coils directly, so its four outputs switch this instead. The common 35x32mm module, standing on its long edge against the +X wall - the tall box made room for it again. Its size is assumed, not measured, so the fit still has to be checked on the real board. The four LEDs show the coil sequence as it steps.'],
+   'Darlington array. The expander cannot supply the motor coils directly, so its four outputs switch this instead. The 35x32mm module stands against the back (+Y) wall, chip side toward the motor, on two sled bars with pegs and hooks. The four LEDs show the coil sequence as it steps.'],
   ['hall', 'HALL SENSOR (BARE TO-92)',
-   'Finds home. On power-up the cam turns until its 3x1.5mm magnet passes the sensor - the only way the firmware learns which of the 64 positions it is sitting on. A bare A3144 in a pocket under the base plate, held by a screw-on retainer.'],
+   'Finds home. On power-up the cam turns until its 3x1.5mm magnet passes the sensor - the only way the firmware learns which of the 64 positions it is sitting on. A bare A3144 held in a seat of the yoke frame, under the base plate.'],
   ['pogo_pads', 'POGO CONNECTOR - 5P MAGNETIC (FEMALE)',
    'The mating half on the -X face. Flat-to-sprung means no alignment tolerance problem and nothing to snap off. Its own magnets align the last millimetre; the 8mm shell magnets either side do the holding.'],
   ['pod_magnets', 'DOCK MAGNETS 8x1mm',
    'Two per face, flush with the dock wall at y +/-18.5, either side of the connector. Poles are reversed between pod and cell so they only latch the right way round - you physically cannot dock a cell backwards.'],
   ['cell_wiring', 'THE CELL WIRING',
-   'Power and I2C from the dock, four coil lines from the expander to the driver, the five-core motor lead, and three wires from the Hall sensor. With the motor hanging, every run uses the open floor beneath it.'],
+   'Power and I2C from the dock, four coil lines from the expander to the driver, the five-core motor lead, and three wires from the Hall sensor. The runs go round the sides of the motor cup, clear of the can.'],
 ];
