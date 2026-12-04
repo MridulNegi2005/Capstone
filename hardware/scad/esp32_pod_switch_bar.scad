@@ -90,10 +90,11 @@ module switch_seated(nx) {
 
 // 2026-11-30: prints UPRIGHT, as it stands in the pod. Lying on its front face, the back wall
 // bridged each switch slot and the sagging strands blocked the slots.
+sticks = true;   // -D sticks=false: the bar alone, when the sticks from an earlier print are reused
 module switch_bar_print() {
     translate([0, 0, -pod_floor]) switch_bar();
     // the three keeper sticks lie on their side in front of the bar, chamfered end toward -Y
-    for (i = [0:2]) translate([-12 + i * 9, bar_y0 - 12, 0]) rotate([90, 0, 0]) keeper_shape();
+    if (sticks) for (i = [0:2]) translate([-12 + i * 9, bar_y0 - 12, 0]) rotate([90, 0, 0]) keeper_shape();
 }
 
 assert(nav_plunger_gap + sw_plunger - lip_t > 0.6, "bar front too close to the button flanges");
