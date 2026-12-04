@@ -29,9 +29,16 @@
 #include <ArduinoOTA.h>
 #include <Wire.h>
 #include <Preferences.h>
+// Bluetooth needs the 1.9 MB app partition. Build with -DWITH_BLE=0 for a
+// USB + WiFi image that fits the default 1.25 MB slot (and so can go over OTA).
+#ifndef WITH_BLE
+#define WITH_BLE 1
+#endif
+#if WITH_BLE
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLE2902.h>
+#endif
 #include "secrets.h"
 
 // No Hall sensor in the cell now: the cam position is restored from flash.
@@ -230,6 +237,7 @@ const uint8_t LINK_USB = 1, LINK_BLE = 2;
 uint8_t replyPending = 0;
 char serialLine[64]; int serialLen = 0;
 
+#if WITH_BLE
 #define NUS_SERVICE "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"
 #define NUS_RX      "6E400002-B5A3-F393-E0A9-E50E24DCCA9E"   // browser -> board
 #define NUS_TX      "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"   // board -> browser
@@ -239,10 +247,13 @@ volatile bool bleConnected = false;
 // loop() handles it. Never move the motor or block from inside the callback.
 portMUX_TYPE bleMux = portMUX_INITIALIZER_UNLOCKED;
 char bleLine[64]; volatile bool bleLineReady = false;
+#endif
 
 void reply(uint8_t links) {
   if (links & LINK_USB) Serial.println(">");   // a line of its own, so a log line cannot hide it
+#if WITH_BLE
   if ((links & LINK_BLE) && bleTx && bleConnected) { bleTx->setValue("ok"); bleTx->notify(); }
+#endif
 }
 
 void handleCommand(String line, uint8_t link) {
@@ -280,6 +291,7 @@ void pollLinks() {
       if (serialLen) { serialLine[serialLen] = 0; serialLen = 0; handleCommand(String(serialLine), LINK_USB); }
     } else if (serialLen < (int)sizeof serialLine - 1) serialLine[serialLen++] = c;
   }
+#if WITH_BLE
   if (bleLineReady) {
     char copy[64];
     portENTER_CRITICAL(&bleMux);
@@ -287,9 +299,11 @@ void pollLinks() {
     portEXIT_CRITICAL(&bleMux);
     handleCommand(String(copy), LINK_BLE);
   }
+#endif
   if (replyPending && dir == 0) { reply(replyPending); replyPending = 0; }
 }
 
+#if WITH_BLE
 class BleServerCB : public BLEServerCallbacks {
   void onConnect(BLEServer *) override { bleConnected = true; }
   void onDisconnect(BLEServer *) override {
@@ -324,6 +338,7 @@ void setupBle() {
   BLEDevice::startAdvertising();
   logf("ble: advertising as Braillix-Cell");
 }
+#endif
 
 const char PAGE[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Braillix bench</title>
@@ -560,7 +575,9 @@ void setup() {
   for (int i = 0; i < 10 && !mcp; i++) { if (i) delay(300); scan(); }   // the cell can power up after the ESP32
   setupWifi();
   setupWeb();
+#if WITH_BLE
   setupBle();
+#endif
   Serial.println(">");   // ready: the website waits for this after it opens the port
 }
 
