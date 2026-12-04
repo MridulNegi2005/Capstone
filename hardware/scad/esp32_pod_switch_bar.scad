@@ -24,10 +24,11 @@ lip_t      = 0.8;                  // front skin the switch body rests against
 lip_hole   = 4.4;                  // plunger 3.5
 mid_half   = rail_in_x - 0.3;      // the lip part stays inside the rails
 sw_depth   = 4.0;                  // MEASURED 2026-11-30: 3.0 body + corner dots and corner lugs = 4.0 (sw_body_d 3.5 was wrong)
-body_back  = bar_y0 + sw_depth + 0.4;   // 4.4 deep slot. bar_y1 stays put, so the shell rails do not change
+body_back  = bar_y0 + sw_depth + 0.7;   // 4.7 deep slot (2026-12-04: 4.4 -> 4.7 for margin). bar_y1 stays put, so the shell rails do not change
 // 2026-11-30: soldered legs with heat-shrink did not fit, and the 6.3 body slot was tight.
-body_w     = 7.0;                  // 6.0 switch, wider at the corner lugs
-leg_slot   = [1.9, sw_leg_x + 2.05];   // 1.9 .. 5.3: 3.4 wide round the leg at 3.25, for solder + heat-shrink (was 1.6, then 2.55)
+body_w     = 7.6;                  // 6.0 switch, wider at the corner lugs (2026-12-04: 7.0 -> 7.6 for margin)
+leg_slot   = [1.9, sw_leg_x + 2.45];   // 2026-12-04: outer edge 5.3 -> 5.7, 3.8 wide
+//   // 1.9 .. 5.3: 3.4 wide round the leg at 3.25, for solder + heat-shrink (was 1.6, then 2.55)
 keep_fit   = 0.40;                 // keeper stick to slot, per side. 0.15 jammed: the strip hole prints sideways and sags
 keep_cham  = 0.8;                  // lead-in on the stick's bottom end and on the strip hole
 back_rib   = 2.4;                  // extra wall behind each switch, between its leg slots (1.6 + 1.6 = 3.2)
@@ -73,7 +74,7 @@ module switch_bar() {
 
 // keeper stick: sits on the switch, the lid sits on it
 keep_h = bar_top_z + keep_proud - sw_top - 0.15;
-keep_sz = [body_w - 2 * keep_fit, body_back - bar_y0 - 2 * keep_fit];
+keep_sz = [6.2, 3.6];   // fixed 2026-12-04 at the printed sticks' size, so they still fit the wider slot
 // the stick, bottom end chamfered so it finds the hole and slides past the window edge
 module keeper_shape() hull() {
     translate([keep_cham, keep_cham, 0]) cube([keep_sz[0] - 2 * keep_cham, keep_sz[1] - 2 * keep_cham, 0.01]);
